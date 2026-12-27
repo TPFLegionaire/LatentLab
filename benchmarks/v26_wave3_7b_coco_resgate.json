@@ -1,0 +1,361 @@
+{
+  "experiment": "W3-4 7B COCO Cold-Start Shock Fix (Zero-Init Residual Gate vs SFT-15 vs Zero-SFT vs Direct K=0)",
+  "protocol": "4x H200 DDP, LeT-7B, COCO Karpathy eval_n=400, steps=160, lr=2e-5, kl=(0.04,0.04), seed=42 + Step-5 Placebo Audit",
+  "runs": [
+    {
+      "label": "7B Direct K=0 (Zero-SFT)",
+      "run_name": "G2_7b_coco_direct_k0_zeroSFT",
+      "sft_warmup_steps": 0,
+      "use_residual_gate": 0,
+      "elapsed_s": 1038.1,
+      "trajectory": [
+        {
+          "step": 0,
+          "test_cider": 79.64,
+          "test_clip": 26.23,
+          "test_chair_s": 12.25,
+          "test_chair_i": 6.54,
+          "val_cider": 77.78,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": null,
+          "kl_txt": null
+        },
+        {
+          "step": 40,
+          "test_cider": 84.89,
+          "test_clip": 26.3,
+          "test_chair_s": 11.75,
+          "test_chair_i": 6.27,
+          "val_cider": 81.84,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.0,
+          "kl_txt": 0.03
+        },
+        {
+          "step": 80,
+          "test_cider": 92.53,
+          "test_clip": 26.25,
+          "test_chair_s": 9.0,
+          "test_chair_i": 4.96,
+          "val_cider": 90.25,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.0,
+          "kl_txt": 0.3059
+        },
+        {
+          "step": 120,
+          "test_cider": 95.1,
+          "test_clip": 26.35,
+          "test_chair_s": 9.0,
+          "test_chair_i": 4.98,
+          "val_cider": 93.99,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.0,
+          "kl_txt": 0.3467
+        },
+        {
+          "step": 160,
+          "test_cider": 97.69,
+          "test_clip": 26.42,
+          "test_chair_s": 8.75,
+          "test_chair_i": 5.06,
+          "val_cider": 96.59,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.0,
+          "kl_txt": 0.2527
+        }
+      ],
+      "placebo_audit": {}
+    },
+    {
+      "label": "7B vMF K=4 (Zero-SFT Raw)",
+      "run_name": "G2_7b_coco_vmf_k4_zeroSFT_viz",
+      "sft_warmup_steps": 0,
+      "use_residual_gate": 0,
+      "elapsed_s": 1083.3,
+      "trajectory": [
+        {
+          "step": 0,
+          "test_cider": 51.69,
+          "test_clip": 23.85,
+          "test_chair_s": 8.75,
+          "test_chair_i": 5.54,
+          "val_cider": 54.89,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": null,
+          "kl_txt": null
+        },
+        {
+          "step": 40,
+          "test_cider": 68.02,
+          "test_clip": 24.71,
+          "test_chair_s": 9.5,
+          "test_chair_i": 5.75,
+          "val_cider": 64.68,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.0107,
+          "kl_txt": 0.0974
+        },
+        {
+          "step": 80,
+          "test_cider": 83.25,
+          "test_clip": 25.73,
+          "test_chair_s": 9.0,
+          "test_chair_i": 4.71,
+          "val_cider": 84.5,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.1196,
+          "kl_txt": 0.4134
+        },
+        {
+          "step": 120,
+          "test_cider": 86.94,
+          "test_clip": 25.99,
+          "test_chair_s": 7.5,
+          "test_chair_i": 3.94,
+          "val_cider": 86.39,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.3329,
+          "kl_txt": 0.4113
+        },
+        {
+          "step": 160,
+          "test_cider": 90.89,
+          "test_clip": 26.33,
+          "test_chair_s": 8.25,
+          "test_chair_i": 4.77,
+          "val_cider": 92.07,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.3094,
+          "kl_txt": 0.4421
+        }
+      ],
+      "placebo_audit": {
+        "trunc_k0": {
+          "cider": 92.15,
+          "clip": 26.63,
+          "chair_s": 9.25,
+          "chair_i": 5.0
+        },
+        "full_k": {
+          "cider": 90.89,
+          "clip": 26.33,
+          "chair_s": 8.25,
+          "chair_i": 4.77
+        },
+        "zero_latent": {
+          "cider": 91.69,
+          "clip": 26.51,
+          "chair_s": 8.0,
+          "chair_i": 4.67
+        },
+        "random_sphere": {
+          "cider": 91.68,
+          "clip": 26.48,
+          "chair_s": 7.75,
+          "chair_i": 4.29
+        }
+      }
+    },
+    {
+      "label": "7B vMF K=4 (Zero-Init ResGate)",
+      "run_name": "W3_4_7b_coco_vmf_k4_resgate",
+      "sft_warmup_steps": 0,
+      "use_residual_gate": 1,
+      "elapsed_s": 1585.9,
+      "trajectory": [
+        {
+          "step": 0,
+          "test_cider": 79.64,
+          "test_clip": 26.23,
+          "test_chair_s": 12.25,
+          "test_chair_i": 6.54,
+          "val_cider": 77.78,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": null,
+          "kl_txt": null
+        },
+        {
+          "step": 40,
+          "test_cider": 83.45,
+          "test_clip": 26.21,
+          "test_chair_s": 12.5,
+          "test_chair_i": 6.73,
+          "val_cider": 80.82,
+          "gate_rms": 0.00316,
+          "gate_max": 0.01135,
+          "kl_lat": 0.0409,
+          "kl_txt": 0.0289
+        },
+        {
+          "step": 80,
+          "test_cider": 86.21,
+          "test_clip": 26.11,
+          "test_chair_s": 11.0,
+          "test_chair_i": 6.13,
+          "val_cider": 85.42,
+          "gate_rms": 0.00456,
+          "gate_max": 0.01796,
+          "kl_lat": 0.1177,
+          "kl_txt": 0.1528
+        },
+        {
+          "step": 120,
+          "test_cider": 91.06,
+          "test_clip": 26.26,
+          "test_chair_s": 9.75,
+          "test_chair_i": 5.35,
+          "val_cider": 90.93,
+          "gate_rms": 0.0055,
+          "gate_max": 0.02095,
+          "kl_lat": 0.2212,
+          "kl_txt": 0.2106
+        },
+        {
+          "step": 160,
+          "test_cider": 91.07,
+          "test_clip": 26.35,
+          "test_chair_s": 8.75,
+          "test_chair_i": 5.48,
+          "val_cider": 92.4,
+          "gate_rms": 0.00618,
+          "gate_max": 0.02542,
+          "kl_lat": 0.2996,
+          "kl_txt": 0.1886
+        }
+      ],
+      "placebo_audit": {
+        "trunc_k0": {
+          "cider": 89.86,
+          "clip": 26.38,
+          "chair_s": 8.75,
+          "chair_i": 5.46
+        },
+        "full_k": {
+          "cider": 91.07,
+          "clip": 26.35,
+          "chair_s": 8.75,
+          "chair_i": 5.48
+        },
+        "zero_latent": {
+          "cider": 90.92,
+          "clip": 26.37,
+          "chair_s": 8.75,
+          "chair_i": 5.48
+        },
+        "random_sphere": {
+          "cider": 91.0,
+          "clip": 26.36,
+          "chair_s": 8.75,
+          "chair_i": 5.48
+        }
+      }
+    },
+    {
+      "label": "7B vMF K=4 (Light SFT-15 Warmup)",
+      "run_name": "W3_4_7b_coco_vmf_k4_sft15",
+      "sft_warmup_steps": 15,
+      "use_residual_gate": 0,
+      "elapsed_s": 1115.3,
+      "trajectory": [
+        {
+          "step": 0,
+          "test_cider": 78.31,
+          "test_clip": 25.21,
+          "test_chair_s": 7.0,
+          "test_chair_i": 4.1,
+          "val_cider": 77.96,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": null,
+          "kl_txt": null
+        },
+        {
+          "step": 40,
+          "test_cider": 82.56,
+          "test_clip": 25.49,
+          "test_chair_s": 7.75,
+          "test_chair_i": 4.67,
+          "val_cider": 81.44,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.0238,
+          "kl_txt": 0.0346
+        },
+        {
+          "step": 80,
+          "test_cider": 91.11,
+          "test_clip": 26.08,
+          "test_chair_s": 9.0,
+          "test_chair_i": 5.46,
+          "val_cider": 88.69,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.1917,
+          "kl_txt": 0.4154
+        },
+        {
+          "step": 120,
+          "test_cider": 93.58,
+          "test_clip": 26.06,
+          "test_chair_s": 7.75,
+          "test_chair_i": 5.0,
+          "val_cider": 91.22,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.2545,
+          "kl_txt": 0.372
+        },
+        {
+          "step": 160,
+          "test_cider": 96.11,
+          "test_clip": 26.25,
+          "test_chair_s": 8.75,
+          "test_chair_i": 5.33,
+          "val_cider": 95.53,
+          "gate_rms": null,
+          "gate_max": null,
+          "kl_lat": 0.2289,
+          "kl_txt": 0.415
+        }
+      ],
+      "placebo_audit": {
+        "trunc_k0": {
+          "cider": 92.56,
+          "clip": 26.48,
+          "chair_s": 11.0,
+          "chair_i": 6.27
+        },
+        "full_k": {
+          "cider": 96.11,
+          "clip": 26.25,
+          "chair_s": 8.75,
+          "chair_i": 5.33
+        },
+        "zero_latent": {
+          "cider": 93.8,
+          "clip": 26.48,
+          "chair_s": 8.75,
+          "chair_i": 5.1
+        },
+        "random_sphere": {
+          "cider": 94.78,
+          "clip": 26.47,
+          "chair_s": 9.0,
+          "chair_i": 5.19
+        }
+      }
+    }
+  ]
+}

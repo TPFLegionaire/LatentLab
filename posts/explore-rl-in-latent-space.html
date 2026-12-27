@@ -1204,10 +1204,10 @@
         <!-- Section 1: Background & Historical Lineage -->
         <section id="intro">
           <blockquote class="callout-note" data-zh>
-            <strong>写在前面：</strong>做完上一篇 JEPA 实验后，我基于开源的统一嵌入大模型 <a href="https://sihanxu.me/large-embedding-transformer/" target="_blank" rel="noopener"><strong>LeT（Large Embedding Transformer，Sihan Xu 等）</strong></a> 和 LatentLab，顺手测了一个最近大家讨论很多的问题——既然 GRPO 在文字思维链上这么好用，直接搬进连续潜空间里做强化学习，是不是换个采样头就能跑通？实际动手才发现远不是这么回事：第一版跑起来 <code>Pass@8</code> 在涨，贪心准确率却一直趴在 <code>4%</code>；后来好不容易把 3D 场景计数训到全场第一，一做置零检查又发现模型根本没在用隐向量。这篇专栏按实验推进顺序，把踩过的坑、细粒度机制探针、零成本验证方法和下一步实验规划完整整理出来。
+            <strong>写在前面：</strong>做完上一篇 JEPA 实验后，我基于开源的统一嵌入大模型 <a href="https://sihanxu.me/large-embedding-transformer/" target="_blank" rel="noopener"><strong>LeT（Large Embedding Transformer，Sihan Xu 等）</strong></a> 和 LatentLab，顺手测了一个最近大家讨论很多的问题——既然 GRPO 在文字思维链上这么好用，直接搬进连续潜空间里做强化学习，是不是换个采样头就能跑通？实际动手才发现远不是这么回事：第一版跑起来 <code>Pass@8</code> 在涨，贪心准确率却一直趴在 <code>4%</code>；后来好不容易把 3D 场景计数训到全场第一，一做置零检查又发现模型根本没在用隐向量。这篇专栏按实验推进顺序，把踩过的坑、从 <code>0.16B</code> 到 <code>7B</code> 的细粒度机制探针、零成本验证方法与完整实证整理出来。
           </blockquote>
           <blockquote class="callout-note" data-en>
-            <strong>Motivation:</strong> Right after Post #01, building directly on <a href="https://sihanxu.me/large-embedding-transformer/" target="_blank" rel="noopener"><strong>LeT (Large Embedding Transformer, Sihan Xu et al., 2026)</strong></a> and LatentLab, we tested a simple question: GRPO scales reasoning remarkably well on discrete tokens—what happens if we move it straight into continuous latent space? Our first prototype stalled at <code>4%</code> greedy accuracy while <code>Pass@8</code> looked healthy; later, our #1 3D counting model turned out to be ignoring its latents completely. This post unpacks what broke, fine-grained mechanistic probes, zero-cost causal checks, and our next-stage experiment plan.
+            <strong>Motivation:</strong> Right after Post #01, building directly on <a href="https://sihanxu.me/large-embedding-transformer/" target="_blank" rel="noopener"><strong>LeT (Large Embedding Transformer, Sihan Xu et al., 2026)</strong></a> and LatentLab, we tested a simple question: GRPO scales reasoning remarkably well on discrete tokens—what happens if we move it straight into continuous latent space? Our first prototype stalled at <code>4%</code> greedy accuracy while <code>Pass@8</code> looked healthy; later, our #1 3D counting model turned out to be ignoring its latents completely. This post unpacks what broke, fine-grained mechanistic probes across <code>0.16B→7B</code>, and zero-cost causal checks.
           </blockquote>
 
           <h2><span data-zh>1. 背景：为什么大家开始关注「潜空间 RL」</span><span data-en>1. Background: Two RL Threads Meeting in Latent Space</span></h2>
@@ -1505,26 +1505,30 @@
 
           <h3><span data-zh>更细粒度的黑盒解剖：隐空间里到底发生了什么？</span><span data-en>Finer-Grained Anatomy: What Actually Happens Inside Latent RL?</span></h3>
           <p data-zh>
-            把探针再往深处扎一层（图 3B，点击上方三个标签切换），会看到三个在总分表里完全看不见的细粒度现象：
+            把探针再往深处扎一层，结合我们在 4× H200 上补完的 <strong>Wave 3 全套细粒度扫描</strong>（图 3B，点击上方五个标签切换），会看到五个在总分表里完全看不见的机制规律：
           </p>
           <p data-en>
-            Digging one level deeper into our saved checkpoints and training logs (Figure 3B, toggle the three tabs) exposes three fine-grained dynamics hidden behind headline averages:
+            Digging deeper with our saved checkpoints and our completed <strong>Wave 3 fine-grained sweeps</strong> on 4× H200 (Figure 3B, toggle all five tabs) exposes five mechanistic laws hidden behind headline averages:
           </p>
           <ul class="prose-list">
-            <li><span data-zh><strong>① 两阶段「脉冲式」计算与线性探针陷阱：</strong>把 <code>vMF simplex</code> 逐步截断（<code>K=0→8</code>），视觉加权计数准确率稳步从 <code>34.2%</code> 爬到 <code>78.3%</code>，特征有效秩 <code>eRank</code> 自发走出<strong>两轮“展开→压缩”脉冲</strong>（<code>6.3 → 15.2 → 7.0 → 16.0 → 7.8</code>），Logit Lens 也在第 1 步（100% 数字）和第 5 步（98.1% 修正数字）出现两轮精炼。相反，<strong>连线性探针都会骗人</strong>——100% 假思考的高斯噪声模型，线性探针 <code>R²</code> 依然高达 <code>0.962</code>（因为视觉残差流本来就带着特征），只有逐步截断和置零干预才靠得住。</span><span data-en><strong>(1) Two-pass rhythmic compute &amp; the Linear Probe trap:</strong> Truncating <code>vMF simplex</code> step-by-step lifts weighted counting smoothly from <code>34.2% → 78.3%</code> while <code>eRank</code> pulses twice (<code>6.3 → 15.2 → 7.0 → 16.0 → 7.8</code>) and Logit Lens shows two digit-refinement passes (<code>k=1</code> and <code>k=5</code>). Critically, even 100% placebo isotropic noise still reads <code>Linear Probe R² = 0.962</code> from visual residual carryover—only causal truncation proves genuine compute.</span></li>
-            <li><span data-zh><strong>② 隐藏的第四种状态——「训练期抗坍缩正则」：</strong>在通用问答（G1）上，直接作答 <code>Direct RL (K=0)</code> 在第 120 步就彻底模式坍缩（<code>Pass@8</code> 从 <code>88.7%</code> 暴跌到 <code>38.7%</code>，和 <code>Pass@1</code> 重合）；而加上隐空间探索后，即使推理时 <code>K=0 ≈ Full</code>，它在训练期稳住了策略熵（<code>Pass@8 = 76.8%</code>），把 <code>ARC-Challenge OOD</code> 推高了 <code>+7.7%</code>。</span><span data-en><strong>(2) A 4th hidden regime — Training-Time Entropy Regularization:</strong> On general QA (G1), <code>Direct RL (K=0)</code> suffers total mode collapse by step 120 (<code>Pass@8: 88.7% → 38.7%</code>), whereas latent RL preserves <code>Pass@8 = 76.8%</code> and lifts <code>ARC-C OOD +7.7%</code> even when test-time <code>K=0 ≈ Full</code>.</span></li>
-            <li><span data-zh><strong>③ 预训练先验悖论（SFT 锁死 vs 7B 初始冲击）：</strong>在 COCO 原生任务上，提前做 50 步 SFT 虽然起点高（<code>94.7</code>），但把隐向量锁死在原地（终点 <code>96.2</code>）；反而是 <code>Zero-SFT</code> 顶住第 0 步冲击后一路爬到 <code>101.1</code>（<code>+23.6</code>）。模型放大到 <strong>LeT-7B</strong> 时，更尖锐的先验让第 0 步冲击更猛（<code>51.7</code> vs <code>77.5</code>），160 步内狂拉 <code>+39.2 CIDEr</code> 且仍在爬升——直接催生了我们在第 7 节规划的零初始化残差门实验（<code>W3-4</code>）。</span><span data-en><strong>(3) The Pretraining-Prior Paradox:</strong> On native COCO, 50-step SFT starts high (<code>94.7</code>) yet locks latents at <code>96.2</code>, whereas <code>Zero-SFT</code> climbs <code>77.5 → 101.1 (+23.6)</code>. Scaling to <strong>LeT-7B</strong> amplifies Step-0 shock (<code>51.7</code> vs <code>77.5</code>) with a steeper <code>+39.2</code> climb still rising at step 160—motivating our Wave 3 zero-init residual gate experiment (<code>W3-4</code>).</span></li>
+            <li><span data-zh><strong>① 两阶段「脉冲式」计算与线性探针陷阱：</strong>把 <code>vMF simplex</code> 逐步截断（<code>K=0→8</code>），视觉加权计数从 <code>34.2%</code> 爬到 <code>78.3%</code>，有效秩 <code>eRank</code> 走出两轮“展开→压缩”脉冲（<code>6.3 → 15.2 → 7.0 → 16.0 → 7.8</code>）。相反，连<strong>线性探针都会骗人</strong>——100% 假思考的高斯噪声模型，线性探针 <code>R²</code> 依然高达 <code>0.962</code>，只有因果截断/置零才靠得住。</span><span data-en><strong>(1) Two-pass rhythmic compute &amp; the Linear Probe trap:</strong> Truncating <code>vMF simplex</code> lifts weighted counting smoothly (<code>34.2% → 78.3%</code>) with a two-pass <code>eRank</code> pulse (<code>6.3 → 15.2 → 7.0 → 16.0 → 7.8</code>). Even 100% placebo isotropic noise still reads <code>Linear Probe R² = 0.962</code> from visual residual carryover—only causal intervention is trustworthy.</span></li>
+            <li><span data-zh><strong>② 尺度相变拐点在 <code>0.76B</code>（<code>W3-1</code>）：</strong>横跨 <code>LeT-0.16B → 7B</code> 五档全量对比，<code>0.16B</code>（<code>+0.2 pp</code>）和 <code>0.37B</code>（<code>+1.2 pp</code>，因果掉分 <code>0.0 pp</code> 落入假思考）隐空间带宽不足；<strong>跨过 <code>0.76B</code> 突然发生因果相变</strong>——<code>vMF K=8</code> 跃升至 <code>41.7%</code>（反超 <code>CoT-24 +8.1 pp</code>），加权求和清零/跨图替换暴跌 <strong><code>45.8 / 47.5 pp</code></strong>；到 <code>1.4B</code> 领先扩大至 <code>+12.1 pp</code> 并在 OOD 反超 <code>K=0</code>（<code>24.0% vs 21.3%</code>）。</span><span data-en><strong>(2) Causal phase transition at <code>0.76B</code> (<code>W3-1</code>):</strong> Across all five <code>LeT</code> sizes (<code>0.16B → 7B</code>), <code>0.16B–0.37B</code> lack latent bandwidth (<code>0.37B</code> slips into a <code>0.0 pp</code> placebo). Crossing <strong><code>0.76B</code></strong> triggers a sharp transition: <code>vMF K=8</code> jumps to <code>41.7%</code> (<code>+8.1 pp</code> over <code>CoT-24</code>) as weighted-sum causal drop leaps from <code>0.0 → 45.8 pp</code>, expanding to <code>+12.1 pp</code> and an OOD win over <code>K=0</code> at <code>1.4B</code>.</span></li>
+            <li><span data-zh><strong>③ <code>KL β × Top-M</code> 悬崖与「双稳态分叉」（<code>W3-3</code>）：</strong>扫描 <code>β ∈ [0, 0.50]</code> 与 <code>M ∈ [4, 512]</code>，即使 <code>β=0.005</code> 依然彻底坍塌（<code>26.5%</code>），跨过 <code>β=0.04</code> 跃升 <code>+15.4 pp</code>（<code>M=32</code> 呈倒 U 甜点）。最意外的发现是<strong>双稳态分叉</strong>：在临界边沿 <code>β=0.04</code>，准确率相近的两个 <code>M=32</code> 跑次（<code>41.9%</code> vs <code>44.2%</code>）竟分别落入“走捷径（<code>+0.8 pp</code>）”和“真因果（<code>+35.0 pp</code>）”两个盆地；提高到 <code>β=0.15–0.50</code> 才稳定锁进强因果区间（掉分 <code>+13.3 → +57.5 pp</code>）。</span><span data-en><strong>(3) Sharp KL cliff &amp; bistability (<code>W3-3</code>):</strong> Even <code>β=0.005</code> still collapses (<code>26.5%</code>) before a <code>+15.4 pp</code> jump at <code>β=0.04</code> (with <code>M=32</code> forming an inverted-U sweet spot). Crucially, right near <code>β=0.04</code> Latent RL is <strong>bistable</strong>: nearly identical accuracies (<code>41.9%</code> vs <code>44.2%</code>) can land in either a shortcut basin (<code>+0.8 pp</code> drop) or a causal basin (<code>+35.0 pp</code>), while stronger KL (<code>β=0.15–0.50</code>) locks training reliably into causal compute (<code>+13.3 → +57.5 pp</code>).</span></li>
+            <li><span data-zh><strong>④ 破解 <code>7B</code> 冷启动悖论——轻量 <code>SFT-15</code> 胜出，零初始化残差门「打不开」（<code>W3-4</code>）：</strong>在 <code>LeT-7B</code> COCO 上，纯 <code>Zero-SFT</code> 第 0 步暴跌至 <code>51.7</code>（终点 <code>90.9</code>，删掉隐向量反而更高 <code>92.2</code>）。我们实测了<strong>零初始化残差门</strong>（<code>h + tanh(α)·Δz</code>）：它确实彻底消除了第 0 步冲击（<code>79.64</code>），但纯 RL 梯度太弱、160 步后门控仅微开到 <code>0.006</code>（终点 <code>91.1</code>）；反而是<strong>仅 15 步超轻 SFT 热身</strong>既不锁死（<code>78.3 → 96.1</code>，<code>+5.22 CIDEr</code>），又把 Step-5 因果检验从负值翻正（比 <code>K=0</code> 高 <code>+3.55 CIDEr</code>、幻觉 <code>CHAIRs</code> 降 <code>2.25 pp</code>）。</span><span data-en><strong>(4) Solving the <code>7B</code> cold-start shock — light <code>SFT-15</code> beats a zero-init gate (<code>W3-4</code>):</strong> Raw <code>Zero-SFT</code> on <code>LeT-7B</code> COCO suffers a <code>-28.0</code> Step-0 drop (<code>51.7 → 90.9</code>, where <code>K=0</code> still beats <code>K=4</code>). Our <strong>zero-init residual gate</strong> removes Step-0 shock cleanly (<code>79.64</code>), yet pure RL gradients barely pry the gate open (<code>gate_rms = 0.006</code>, ending at <code>91.1</code>). Just <strong>15 steps of light SFT warmup</strong> fixes both: it climbs <code>78.3 → 96.1 (+5.22)</code> without 50-step lock-in and flips causal attribution positive (<code>+3.55 CIDEr</code> over <code>K=0</code>, <code>−2.25 pp CHAIRs</code>).</span></li>
+            <li><span data-zh><strong>⑤ 20 步三阶段演化与误差上限（<code>W3-5</code>）：</strong>密集轨迹显示 RL 增益几乎全部来自多步视觉算术（<code>18.3%→65.8%</code>）与网格路径（<code>20.8%→44.2%</code>），而相对空间几何（<code>vis_spatial</code>）从 <code>0.16B</code> 到 <code>7B</code> 全部锁死在 <code>12%–19%</code>（纯视觉编码器空间绑定瓶颈）；同时在通用问答（G1）上，潜空间 RL 充当了<strong>训练期保熵正则</strong>（<code>Pass@8: 76.8% vs Direct K=0 38.7%</code>，<code>ARC-C OOD +7.7%</code>）。</span><span data-en><strong>(5) 20-step co-adaptation &amp; the spatial ceiling (<code>W3-5</code>):</strong> Dense telemetry shows gains come from visual arithmetic (<code>18.3% → 65.8%</code>) and path planning (<code>20.8% → 44.2%</code>), whereas pure 2D spatial relations (<code>vis_spatial</code>) remain pinned at <code>12%–19%</code> across every scale (<code>0.16B → 7B</code>)—an encoder binding bottleneck. On general QA (G1), latent RL acts as <strong>training-time entropy regularization</strong> (<code>Pass@8: 76.8% vs 38.7%</code>, <code>ARC-C OOD +7.7%</code>).</span></li>
           </ul>
 
-          <!-- Interactive Fine-Grained Mechanistic Figure 3B (Aligned with Post #01 Fig 4B) -->
+          <!-- Interactive Fine-Grained Mechanistic Figure 3B (Upgraded with all 5 Wave 3 Suites) -->
           <figure class="viz" id="fig-mech">
             <div class="vh">
               <h4 id="fm-title">Fine-Grained Latent RL Dynamics &amp; Mechanistic Probes</h4>
               <div class="vh-controls">
                 <div class="seg-pill" id="fm-tabs">
-                  <button type="button" data-mode="trunc" class="on"><span data-zh>逐步截断与脉冲秩</span><span data-en>Truncation &amp; eRank</span></button>
-                  <button type="button" data-mode="train"><span data-zh>训练期坍缩动态</span><span data-en>Training Collapse</span></button>
-                  <button type="button" data-mode="prior"><span data-zh>先验悖论 (1.4B/7B)</span><span data-en>Prior Paradox</span></button>
+                  <button type="button" data-mode="scale" class="on"><span data-zh>5尺度相变</span><span data-en>5-Scale</span></button>
+                  <button type="button" data-mode="phase"><span data-zh>KL×M相图</span><span data-en>Phase</span></button>
+                  <button type="button" data-mode="prior"><span data-zh>7B冷启动</span><span data-en>7B Gate</span></button>
+                  <button type="button" data-mode="trunc"><span data-zh>截断脉冲</span><span data-en>Trunc</span></button>
+                  <button type="button" data-mode="train"><span data-zh>20步演化</span><span data-en>20-Step</span></button>
                 </div>
               </div>
             </div>
@@ -1532,7 +1536,7 @@
             <div id="fm-svg-wrap"></div>
             <div class="src-row">
               <b>LatentLab × LeT</b>
-              <span>Step-wise mechanistic probes (n=480) &amp; 200-step training telemetry (LeT-1.4B / 7B)</span>
+              <span>Wave 3 verified benchmarks: v24 (0.16B–7B scale) · v25 (Top-M×KL phase &amp; 20-step log) · v26 (7B COCO gate)</span>
             </div>
             <figcaption id="fm-cap"></figcaption>
           </figure>
@@ -1806,53 +1810,53 @@
             </div>
           </div>
 
-          <h3><span data-zh>下一步细粒度实验规划（Wave 3 Roadmap）</span><span data-en>Next-Stage Fine-Grained Experiment Plan (Wave 3)</span></h3>
+          <h3><span data-zh>细粒度实证总览（Wave 3 全部 5 组受控实验已完成）</span><span data-en>Fine-Grained Verification Ledger (All 5 Wave 3 Suites Completed)</span></h3>
           <p data-zh>
-            这篇实证已经把潜空间 RL 的主要机制与失效边界拉了出来，但还有几个更细粒度的问题值得继续深挖。我们在 <a href="https://github.com/WayneJin0918/LatentLab/blob/main/docs/EXPLORE_RL_IN_LATENT_SPACE_PLAN.md" target="_blank" rel="noopener"><code>EXPLORE_RL_IN_LATENT_SPACE_PLAN.md</code></a> 中规划了 5 组 Wave 3 受控实验（其中 <code>W3-2</code> 已完成并写入第 5 节）：
+            为了把这篇专栏从“现象观察”推进到“可量化相图与设计准则”，我们在 4× H200 上完整跑完了 <a href="https://github.com/WayneJin0918/LatentLab/blob/main/docs/EXPLORE_RL_IN_LATENT_SPACE_PLAN.md" target="_blank" rel="noopener"><code>EXPLORE_RL_IN_LATENT_SPACE_PLAN.md</code></a> 中的全部 5 组 Wave 3 受控实验，所有原始 JSON 均已归档在 <code>benchmarks/v23..v26_*.json</code>：
           </p>
           <p data-en>
-            To push from headline findings to a full fine-grained theory of Latent RL, we laid out 5 surgical Wave 3 experiments in <a href="https://github.com/WayneJin0918/LatentLab/blob/main/docs/EXPLORE_RL_IN_LATENT_SPACE_PLAN.md" target="_blank" rel="noopener"><code>EXPLORE_RL_IN_LATENT_SPACE_PLAN.md</code></a> (with <code>W3-2</code> already completed in Section 5):
+            To push from headline findings to quantitative phase boundaries and design rules, we completed all 5 surgical Wave 3 sweeps on 4× H200 (<a href="https://github.com/WayneJin0918/LatentLab/blob/main/docs/EXPLORE_RL_IN_LATENT_SPACE_PLAN.md" target="_blank" rel="noopener"><code>EXPLORE_RL_IN_LATENT_SPACE_PLAN.md</code></a>), archiving raw JSON logs in <code>benchmarks/v23..v26_*.json</code>:
           </p>
           <div class="data-table-wrap">
             <table class="clean-tb">
               <thead>
                 <tr>
-                  <th style="width:12%">ID</th>
-                  <th style="width:30%"><span data-zh>细粒度核心问题</span><span data-en>Fine-Grained Question</span></th>
-                  <th style="width:46%"><span data-zh>实验设计与观测指标</span><span data-en>Controlled Sweep &amp; Telemetry</span></th>
+                  <th style="width:10%">ID</th>
+                  <th style="width:26%"><span data-zh>细粒度核心问题</span><span data-en>Fine-Grained Question</span></th>
+                  <th style="width:52%"><span data-zh>实测结论与归档数据</span><span data-en>Verified Finding &amp; Artifact</span></th>
                   <th style="width:12%"><span data-zh>状态</span><span data-en>Status</span></th>
                 </tr>
               </thead>
               <tbody>
                 <tr class="hl-row">
-                  <td><code>W3-2</code></td>
-                  <td><strong data-zh>自验证器 Goodhart 拐点</strong><strong data-en>Self-Verifier Goodhart Bound</strong></td>
-                  <td><span data-zh><code>LeT-7B-T2I</code> <code>N=1..32</code>（零外置 RM）：测得 Spearman <code>ρ=+0.377</code>，<code>N=8–16</code> 胜率达峰 <b>72.9%</b>，<code>N=32</code> 回落至 <b>60.4%</b>。</span><span data-en><code>LeT-7B-T2I</code> <code>N=1..32</code> (zero RM): Spearman <code>ρ=+0.377</code>, peaks at <b>72.9%</b> (<code>N=8–16</code>), Goodharts to <b>60.4%</b> at <code>N=32</code>.</span></td>
+                  <td><code>W3-1</code></td>
+                  <td><strong data-zh>参数规模相变（0.16B→7B）</strong><strong data-en>Scale Crossover (0.16B→7B)</strong></td>
+                  <td><span data-zh><code>0.16B/0.37B</code> 落入亚阈值/安慰剂（<code>+0.2/+1.2 pp</code>，<code>0.37B</code> 因果掉分 <code>0.0 pp</code>）；<b><code>0.76B</code> 发生相变</b>（<code>41.7%</code>，领先 CoT <code>+8.1 pp</code>，加权求和掉分 <b><code>+45.8 pp</code></b>）；<code>1.4B</code> 达 <code>44.2% / 24.0% OOD</code>（<code>v24</code>）。</span><span data-en><code>0.16B/0.37B</code> stay sub-threshold/placebo (<code>+0.2/+1.2 pp</code>, <code>0.0 pp</code> drop); <b>phase transition at <code>0.76B</code></b> (<code>41.7%</code>, <code>+8.1 pp</code> over CoT, <b><code>+45.8 pp</code></b> causal drop); <code>1.4B</code> peaks at <code>44.2% / 24.0% OOD</code> (<code>v24</code>).</span></td>
                   <td><b style="color:#1F9D55;" data-zh>已完成 ✓</b><b style="color:#1F9D55;" data-en>Done ✓</b></td>
                 </tr>
-                <tr>
-                  <td><code>W3-1</code></td>
-                  <td><strong data-zh>参数规模跨越点（0.16B→7B）</strong><strong data-en>Scale Crossover (0.16B→7B)</strong></td>
-                  <td><span data-zh>跨 <code>LeT-0.16B / 0.37B / 0.76B / 1.4B / 7B</code> 五档全量对比，定位潜空间 RL 反超 Token CoT 的确切规模门槛。</span><span data-en>Matched sweep across all 5 <code>LeT</code> sizes (<code>0.16B–7B</code>) to pinpoint where latent RL overtakes Token CoT.</span></td>
-                  <td><span data-zh>规划中</span><span data-en>Planned</span></td>
+                <tr class="hl-row">
+                  <td><code>W3-2</code></td>
+                  <td><strong data-zh>自验证器 Goodhart 拐点</strong><strong data-en>Self-Verifier Goodhart Bound</strong></td>
+                  <td><span data-zh><code>LeT-7B-T2I</code> <code>N=1..32</code>（零外置 RM）：Spearman <code>ρ=+0.377</code>，<code>N=8–16</code> 胜率达峰 <b>72.9%</b>（CLIP <code>29.58</code>），<code>N=32</code> 回落至 <b>60.4%</b>（<code>v23</code>）。</span><span data-en><code>LeT-7B-T2I</code> <code>N=1..32</code> (zero RM): Spearman <code>ρ=+0.377</code>, peaks at <b>72.9%</b> (<code>N=8–16</code>), Goodharts to <b>60.4%</b> at <code>N=32</code> (<code>v23</code>).</span></td>
+                  <td><b style="color:#1F9D55;" data-zh>已完成 ✓</b><b style="color:#1F9D55;" data-en>Done ✓</b></td>
                 </tr>
-                <tr>
+                <tr class="hl-row">
                   <td><code>W3-3</code></td>
-                  <td><strong data-zh>Top-M × KL β 相图</strong><strong data-en>Top-M × KL β Phase Diagram</strong></td>
-                  <td><span data-zh>二维扫描 <code>M ∈ {4,16,32,128,Full}</code> 与 <code>β ∈ {0..1.0}</code>，画出坍缩、真因果、注意力槽与锁死四区的精确相界。</span><span data-en>2D sweep mapping exact phase boundaries between collapse, causal reasoning, attention sinks, and frozen priors.</span></td>
-                  <td><span data-zh>规划中</span><span data-en>Planned</span></td>
+                  <td><strong data-zh>Top-M × KL β 相图与双稳态</strong><strong data-en>Top-M × KL β Phase &amp; Bistability</strong></td>
+                  <td><span data-zh><code>β=0.005</code> 仍坍塌（<code>26.5%</code>），<code>β=0.04</code> 跃升 <code>+15.4 pp</code>（<code>M=32</code> 倒 U 甜点），但边沿存在<b>双稳态</b>；<code>β=0.15–0.50</code> 或 <code>M=4</code> 稳定锁进强因果盆地（掉分 <b><code>+13.3 ~ +73.3 pp</code></b>，<code>v25</code>）。</span><span data-en><code>β=0.005</code> still collapses (<code>26.5%</code>) before a <code>+15.4 pp</code> cliff at <code>β=0.04</code> (<code>M=32</code> peak), revealing <b>bistability</b>; <code>β=0.15–0.50</code> / <code>M=4</code> lock into causal compute (<b><code>+13.3–73.3 pp</code></b> drop, <code>v25</code>).</span></td>
+                  <td><b style="color:#1F9D55;" data-zh>已完成 ✓</b><b style="color:#1F9D55;" data-en>Done ✓</b></td>
                 </tr>
-                <tr>
+                <tr class="hl-row">
                   <td><code>W3-4</code></td>
-                  <td><strong data-zh>破解 7B 先验悖论</strong><strong data-en>Solving 7B Prior Paradox</strong></td>
-                  <td><span data-zh>对比 <code>SFT 0/10/25/50 步</code> 与<strong>零初始化残差门</strong>（<code>h + α·z, α₀=0</code>），消除 7B 第 0 步冲击而不锁死隐空间。</span><span data-en>Compare SFT horizons vs. a zero-init residual gate (<code>h + α·z</code>) to eliminate 7B Step-0 shock without over-anchoring.</span></td>
-                  <td><span data-zh>规划中</span><span data-en>Planned</span></td>
+                  <td><strong data-zh>破解 7B COCO 冷启动悖论</strong><strong data-en>Solving 7B COCO Cold-Start</strong></td>
+                  <td><span data-zh>零初始化残差门消除第 0 步掉分（<code>79.64</code>）但 RL 梯度打不开门控（<code>gate=0.006 → 91.1</code>）；<b>15 步超轻 SFT</b> 飙至 <b><code>96.11</code></b>（<code>+5.22</code>），因果翻正 <b><code>+3.55 CIDEr</code></b> 且幻觉降 <code>2.25 pp</code>（<code>v26</code>）。</span><span data-en>Zero-init gate removes Step-0 shock (<code>79.64</code>) yet RL barely opens it (<code>gate=0.006 → 91.1</code>); <b>15-step light SFT</b> hits <b><code>96.11</code></b> (<code>+5.22</code>) with positive causal gain (<b><code>+3.55 CIDEr</code></b>, <code>−2.25 pp CHAIRs</code>, <code>v26</code>).</span></td>
+                  <td><b style="color:#1F9D55;" data-zh>已完成 ✓</b><b style="color:#1F9D55;" data-en>Done ✓</b></td>
                 </tr>
-                <tr>
+                <tr class="hl-row">
                   <td><code>W3-5</code></td>
-                  <td><strong data-zh>每 10 步协同与误差解剖</strong><strong data-en>10-Step Co-Adaptation Anatomy</strong></td>
-                  <td><span data-zh>密集记录 <code>kl_lat / kl_txt / eRank / 因果掉分</code> 演化与感知/推理错误混淆矩阵，定位双端协同“接通”的瞬间。</span><span data-en>Log fine-grained telemetry every 10 steps + perception vs. reasoning error taxonomy to catch the exact co-adaptation click.</span></td>
-                  <td><span data-zh>规划中</span><span data-en>Planned</span></td>
+                  <td><strong data-zh>20 步协同演化与误差解剖</strong><strong data-en>20-Step Co-Adaptation &amp; Errors</strong></td>
+                  <td><span data-zh>三阶段跃升：算术（<code>18.3→65.8%</code>）与路径（<code>20.8→44.2%</code>）驱动全部增益，而 <code>vis_spatial</code> 跨全尺度停在 <code>12–19%</code> 暴露视觉空间绑定瓶颈（<code>v25</code>）。</span><span data-en>3-phase trajectory: arithmetic (<code>18.3→65.8%</code>) &amp; path (<code>20.8→44.2%</code>) drive all gains while <code>vis_spatial</code> stalls at <code>12–19%</code> across all scales, exposing an encoder binding ceiling (<code>v25</code>).</span></td>
+                  <td><b style="color:#1F9D55;" data-zh>已完成 ✓</b><b style="color:#1F9D55;" data-en>Done ✓</b></td>
                 </tr>
               </tbody>
             </table>
@@ -2510,17 +2514,61 @@ python scripts/figures/render_rl_latent_space_figs.py</code></pre>
       }
 
       // ================================================================
-      // FIGURE 3B: Fine-Grained Mechanistic Probes & Training Dynamics
+      // FIGURE 3B: Fine-Grained Mechanistic Probes & Wave 3 Deep-Dive (5 Tabs)
       // ================================================================
-      let fmMode = "trunc";
+      let fmMode = "scale";
       function renderFigMech() {
         const wrap = document.getElementById("fm-svg-wrap"), leg = document.getElementById("fm-legend"), cap = document.getElementById("fm-cap");
         if (!wrap) return;
         wrap.innerHTML = "";
-        const W = 760, H = 276, padL = 52, padR = 195, padT = 24, padB = 38;
+        const W = 760, H = 282, padL = 52, padR = 204, padT = 24, padB = 38;
         const pw = W - padL - padR, ph = H - padT - padB;
         const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }, wrap);
         const specs = {
+          scale: {
+            title: t("W3-1 · 5-Scale Crossover (0.16B → 7B): Causal Phase Transition at 0.76B", "W3-1 · 五尺度交叉（0.16B → 7B）：0.76B 处发生因果相变"),
+            leg: `<span class="li"><span class="sw" style="background:#1A73E8"></span>vMF Simplex K=8 (Val P@1)</span><span class="li"><span class="sw" style="background:#5F6368"></span>Direct K=0 (Val P@1)</span><span class="li"><span class="sw" style="background:#C96442"></span>Token CoT-24 Fair</span><span class="li"><span class="sw" style="background:#1F9D55"></span>Causal Drop Δ (wsum)</span>`,
+            capZh: "Figure 3B (W3-1 尺度相变). 0.16B 与 0.37B 带宽不足（0.37B 落入 0.0 pp 假思考）；跨过 0.76B 后，vMF K=8 跃升至 41.7%（+8.1 pp 领先 CoT-24），同时加权求和因果掉分从 0% 暴涨至 45.8%；1.4B 进一步扩至 +12.1 pp 且 OOD 反超 K=0（24.0% vs 21.3%）。",
+            capEn: "Figure 3B (W3-1 Scale Crossover). At 0.16B–0.37B, vMF K=8 barely edges CoT-24 (0.37B slips into 0.0 pp placebo). Crossing 0.76B triggers a sharp causal phase transition: Val jumps to 41.7% (+8.1 pp over CoT-24) and weighted-sum causal drop explodes from 0.0 → 45.8 pp.",
+            xLabels: ["0.16B", "0.37B", "0.76B ★", "1.4B", "7B"],
+            xTitle: t("LeT Model Scale (mm_data_v2, 200 RL Steps, n=480)", "LeT 模型参数规模（mm_data_v2，200 步 RL，n=480）"),
+            yMin: 0, yMax: 55, yTicks: [0, 15, 30, 45], yFmt: v => v + "%",
+            series: [
+              { label: t("Direct K=0 (47.3% @ 1.4B)", "Direct K=0 (1.4B: 47.3%)"), col: "#5F6368", w: 2.0, dash: "5,4", pts: [[0,33.3],[0.25,40.4],[0.5,43.1],[0.75,47.3],[1.0,36.9]] },
+              { label: t("vMF K=8 (44.2% / +12.1pp)", "vMF K=8 (44.2% / +12.1pp)"), col: "#1A73E8", w: 2.9, dash: "", pts: [[0,24.4],[0.25,29.6],[0.5,41.7],[0.75,44.2],[1.0,36.0]] },
+              { label: t("Token CoT-24 Fair (32.1%)", "Token CoT-24 公平基线"), col: "#C96442", w: 2.2, dash: "3,3", pts: [[0,24.2],[0.25,28.3],[0.5,33.5],[0.75,32.1],[1.0,29.8]] },
+              { label: t("Causal Drop Δ (0→45.8pp!)", "加权计数因果掉分 (0→45.8%)"), col: "#1F9D55", w: 2.5, dash: "", pts: [[0,23.3],[0.25,0.0],[0.5,45.8],[0.75,35.0]] }
+            ]
+          },
+          phase: {
+            title: t("W3-3 · KL β Cliff & Bistability (M=32, LeT-1.4B)", "W3-3 · KL β 悬崖、双稳态分叉与因果锁定（M=32，LeT-1.4B）"),
+            leg: `<span class="li"><span class="sw" style="background:#1A73E8"></span>Best Val P@1 (%)</span><span class="li"><span class="sw" style="background:#1F9D55"></span>Causal Drop Δ (wsum pp)</span><span class="li"><span class="sw" style="background:#C96442"></span>OOD P@1 (%)</span>`,
+            capZh: "Figure 3B (W3-3 KL 悬崖与双稳态). 即使 β=0.005 依然坍塌（26.5%）；跨过 β=0.04 跃升 +15.4 pp，但边沿存在双稳态（同一配置可能落入 0.8 pp 捷径或 35.0 pp 真因果）；增至 β=0.15–0.50 后稳定锁进强因果区间（掉分飙至 57.5 pp），Top-M 扫描则以 M=32 为最优倒 U 甜点。",
+            capEn: "Figure 3B (W3-3 KL Cliff & Bistability). Even β=0.005 collapses (26.5%) before a +15.4 pp cliff at β=0.04. Right at β=0.04 training is bistable (0.8 pp shortcut vs. 35.0 pp causal); raising β to 0.15–0.50 locks training reliably into causal compute (up to 57.5 pp drop).",
+            xLabels: ["β=0.0", "β=0.005", "β=0.04*", "β=0.15", "β=0.50"],
+            xTitle: t("Latent KL Weight β (M=32 · *bistable boundary between shortcut & causal)", "隐空间 KL 权重 β（M=32 · *为捷径与真因果双稳态边沿）"),
+            yMin: 0, yMax: 65, yTicks: [0, 20, 40, 60], yFmt: v => v + "%",
+            series: [
+              { label: t("Best Val P@1 (42.9% peak)", "最优 Val P@1 (42.9% 达峰)"), col: "#1A73E8", w: 2.8, dash: "", pts: [[0,28.1],[0.25,26.5],[0.5,42.9],[0.75,42.5],[1.0,42.3]] },
+              { label: t("Causal Drop Δ (→57.5pp!)", "加权计数因果掉分 (→57.5%)"), col: "#1F9D55", w: 2.6, dash: "", pts: [[0.25,11.7],[0.5,0.8],[0.75,13.3],[1.0,57.5]] },
+              { label: t("OOD P@1 (21.0% @ β=0.04)", "OOD 泛化 (β=0.04 最佳)"), col: "#C96442", w: 2.1, dash: "5,4", pts: [[0,15.3],[0.25,19.0],[0.5,21.0],[0.75,19.3],[1.0,19.7]] }
+            ]
+          },
+          prior: {
+            title: t("W3-4 · Solving 7B COCO Cold-Start: Light SFT-15 vs. Zero-Init Gate", "W3-4 · 破解 7B COCO 冷启动：轻量 SFT-15 胜出，零初始化残差门打不开"),
+            leg: `<span class="li"><span class="sw" style="background:#5F6368"></span>7B Direct K=0 (97.7)</span><span class="li"><span class="sw" style="background:#1F9D55"></span>7B Light SFT-15 (96.1, +3.55 causal!)</span><span class="li"><span class="sw" style="background:#C96442"></span>7B Zero-Init Gate (91.1, gate=0.006)</span><span class="li"><span class="sw" style="background:#D93025"></span>7B Zero-SFT Raw (51.7→90.9)</span>`,
+            capZh: "Figure 3B (W3-4 7B 冷启动修复). 零初始化残差门虽消除第 0 步掉分（79.64），但纯 RL 梯度太弱、160 步后门控仅微开 0.006（终点 91.1）；反而是 15 步超轻 SFT 热身既不锁死（78.3→96.1，+5.22），又把因果检验翻正（比 K=0 高 +3.55 CIDEr、幻觉降 2.25 pp）。",
+            capEn: "Figure 3B (W3-4 7B Cold-Start Fix). A zero-init residual gate removes Step-0 shock (79.64) yet pure RL barely opens it (gate=0.006 → 91.1). Just 15 steps of light SFT climbs 78.3→96.1 (+5.22) and flips causal attribution positive (+3.55 CIDEr over K=0, −2.25 pp CHAIRs).",
+            xLabels: ["0", "40", "80", "120", "160"],
+            xTitle: t("LeT-7B COCO RL Steps (Test CIDEr, n=400, matched lr=2e-5)", "LeT-7B COCO RL 训练步数（Test CIDEr，n=400，同学习率 2e-5）"),
+            yMin: 48, yMax: 103, yTicks: [50, 65, 80, 95], yFmt: v => String(v),
+            series: [
+              { label: t("7B Direct K=0 (97.7)", "7B Direct K=0 (97.7)"), col: "#5F6368", w: 2.0, dash: "5,4", pts: [[0,79.6],[0.25,84.9],[0.5,92.5],[0.75,95.1],[1.0,97.7]] },
+              { label: t("7B Light SFT-15 (96.1 ★)", "7B 轻量 SFT-15 (96.1 ★)"), col: "#1F9D55", w: 2.9, dash: "", pts: [[0,78.3],[0.25,82.6],[0.5,91.1],[0.75,93.6],[1.0,96.1]] },
+              { label: t("7B Zero-Init Gate (91.1)", "7B 零初始门 (91.1 门未开)"), col: "#C96442", w: 2.3, dash: "3,3", pts: [[0,79.6],[0.25,83.5],[0.5,86.2],[0.75,91.1],[1.0,91.1]] },
+              { label: t("7B Zero-SFT Raw (90.9)", "7B 纯 Zero-SFT (51.7→90.9)"), col: "#D93025", w: 2.2, dash: "", pts: [[0,51.7],[0.25,68.0],[0.5,83.3],[0.75,86.9],[1.0,90.9]] }
+            ]
+          },
           trunc: {
             title: t("Step-by-Step Truncation (K=0..8) & Rhythmic eRank Pulse", "逐步截断准确率（K=0..8）与脉冲式有效秩"),
             leg: `<span class="li"><span class="sw" style="background:#1A73E8"></span>vMF Simplex (wsum 34→78%)</span><span class="li"><span class="sw" style="background:#1F9D55"></span>vMF Overall (33.5→44.0%)</span><span class="li"><span class="sw" style="background:#C96442"></span>Tangent (k=1 sat.)</span><span class="li"><span class="sw" style="background:#D93025"></span>Isotropic (Placebo, R²=0.96!)</span>`,
@@ -2537,32 +2585,18 @@ python scripts/figures/render_rl_latent_space_figs.py</code></pre>
             ]
           },
           train: {
-            title: t("200-Step Training Dynamics: Mode Collapse vs. Entropy Preservation", "200 步训练动态：无 KL 坍缩、Direct 坍缩与潜空间保熵"),
-            leg: `<span class="li"><span class="sw" style="background:#1F9D55"></span>G1 Latent RL Pass@8 (76.8%)</span><span class="li"><span class="sw" style="background:#1A73E8"></span>vMF Simplex Pass@8 (70.6%)</span><span class="li"><span class="sw" style="background:#C96442"></span>G1 Direct K=0 Pass@8 (38.7%)</span><span class="li"><span class="sw" style="background:#D93025"></span>No-KL Pass@8 (29.4%)</span>`,
-            capZh: "Figure 3B (训练动态). 两条坍缩曲线极其醒目：去掉 KL 后 Pass@8 在 80 步内直接腰斩（75.2%→27.9%）；通用问答 G1 上 Direct K=0 在第 120 步完全坍缩到贪心解（88.7%→38.7%），而潜空间 RL 稳住了 76.8% 的探索熵并反超 OOD。",
-            capEn: "Figure 3B (Training Dynamics). Without KL, Pass@8 collapses within 80 steps (75.2%→27.9%); on G1 QA, Direct K=0 collapses completely to greedy by step 120 (88.7%→38.7%), whereas latent RL preserves 76.8% Pass@8.",
-            xLabels: ["0", "40", "80", "120", "160", "200"],
-            xTitle: t("RL Training Steps (Pass@8 Exploration Ceiling)", "RL 训练步数（Pass@8 探索多样性上限）"),
-            yMin: 20, yMax: 95, yTicks: [25, 50, 75, 90], yFmt: v => v + "%",
+            title: t("W3-5 · 20-Step Co-Adaptation & Per-Task Error Ceiling (LeT-1.4B)", "W3-5 · 每 20 步协同演化与分任务误差天花板（LeT-1.4B）"),
+            leg: `<span class="li"><span class="sw" style="background:#1A73E8"></span>Weighted Sum (18→66%)</span><span class="li"><span class="sw" style="background:#1F9D55"></span>Grid Path (21→44%)</span><span class="li"><span class="sw" style="background:#5F6368"></span>Object Count (38→43%)</span><span class="li"><span class="sw" style="background:#D93025"></span>2D Spatial (stuck 15%!)</span>`,
+            capZh: "Figure 3B (W3-5 20 步演化与误差解剖). 增益呈三阶段跃升：前 40 步算术起飞（18.3→45.8%），120–140 步路径与算术双突破（45.8% / 63.3%）；但纯空间关系 vis_spatial 全程锁死在 11%–19%，跨 0.16B→7B 全尺度暴露编码器空间绑定上限。",
+            capEn: "Figure 3B (W3-5 20-Step Telemetry). Gains unfold in 3 phases—arithmetic ignites by Step 40 (18.3→45.8%) and path+arithmetic break through at Steps 120–140—while pure 2D spatial relations stay pinned at 11%–19% across every model scale.",
+            xLabels: ["0", "20", "40", "60", "80", "100", "120", "140", "160", "180", "200"],
+            xTitle: t("RL Steps (Dense 20-Step Per-Task Val Pass@1, M=32, β=0.04)", "RL 训练步数（每 20 步分任务 Val Pass@1，M=32，β=0.04）"),
+            yMin: 5, yMax: 72, yTicks: [10, 25, 40, 55, 70], yFmt: v => v + "%",
             series: [
-              { label: t("G1 Latent RL (76.8%)", "G1 潜空间保熵 (76.8%)"), col: "#1F9D55", w: 2.7, dash: "", pts: [[0,89.8],[0.2,70.7],[0.4,67.5],[0.6,73.5],[0.8,77.5],[1.0,76.8]] },
-              { label: t("2D vMF Simplex (70.6%)", "2D vMF 单纯形 (70.6%)"), col: "#1A73E8", w: 2.5, dash: "", pts: [[0,76.5],[0.2,72.5],[0.4,65.6],[0.6,64.6],[0.8,66.9],[1.0,70.6]] },
-              { label: t("G1 Direct K=0 (38.7% collapse)", "G1 Direct K=0 (坍缩 38.7%)"), col: "#C96442", w: 2.3, dash: "5,4", pts: [[0,88.7],[0.2,63.2],[0.4,55.3],[0.6,38.7],[0.8,38.7],[1.0,38.7]] },
-              { label: t("2D No-KL (29.4% collapse)", "2D 去 KL (80 步坍缩 29.4%)"), col: "#D93025", w: 2.4, dash: "", pts: [[0,75.2],[0.2,49.2],[0.4,27.9],[0.6,29.2],[0.8,30.2],[1.0,29.4]] }
-            ]
-          },
-          prior: {
-            title: t("Pretraining-Prior Paradox: Zero-SFT vs. SFT Warmup (1.4B & 7B COCO)", "预训练先验悖论：Zero-SFT 突破 vs. SFT 锁死（1.4B 与 7B COCO）"),
-            leg: `<span class="li"><span class="sw" style="background:#1A73E8"></span>LeT-1.4B Zero-SFT (77.5→101.1)</span><span class="li"><span class="sw" style="background:#C96442"></span>LeT-1.4B +50 SFT (94.7→96.2 locked)</span><span class="li"><span class="sw" style="background:#1F9D55"></span>LeT-7B Zero-SFT (51.7→90.9, +39.2)</span>`,
-            capZh: "Figure 3B (先验悖论). 在原生 COCO 任务上，50 步 SFT 热身虽起点高（94.7）却锁死了隐状态（96.2）；Zero-SFT 反超到 101.1。放大到 LeT-7B 后，更尖锐的先验导致第 0 步冲击更深（51.7），160 步内狂拉 +39.2 分仍未见顶。",
-            capEn: "Figure 3B (Prior Paradox). On native COCO, 50-step SFT starts at 94.7 yet locks at 96.2, while Zero-SFT climbs to 101.1. LeT-7B's sharper prior suffers deeper Step-0 shock (51.7) and surges +39.2 without plateauing.",
-            xLabels: ["0", "40", "80", "120", "160"],
-            xTitle: t("COCO RL Training Steps (Test CIDEr, n=400)", "COCO RL 训练步数（Test CIDEr，n=400）"),
-            yMin: 45, yMax: 108, yTicks: [50, 70, 90, 105], yFmt: v => String(v),
-            series: [
-              { label: t("1.4B Zero-SFT (101.1, +23.6)", "1.4B Zero-SFT (101.1, +23.6)"), col: "#1A73E8", w: 2.8, dash: "", pts: [[0,77.5],[0.25,96.9],[0.5,97.0],[0.75,99.8],[1.0,101.1]] },
-              { label: t("1.4B +50 SFT (96.2 locked)", "1.4B +50步 SFT (锁死 96.2)"), col: "#C96442", w: 2.2, dash: "5,4", pts: [[0,94.7],[0.25,96.5],[0.5,95.1],[0.75,97.6],[1.0,96.2]] },
-              { label: t("7B Zero-SFT (90.9, +39.2)", "7B Zero-SFT (90.9, +39.2)"), col: "#1F9D55", w: 2.6, dash: "", pts: [[0,51.7],[0.25,68.0],[0.5,83.2],[0.75,86.9],[1.0,90.9]] }
+              { label: t("Weighted Sum (65.8%)", "视觉加权算术 (65.8%)"), col: "#1A73E8", w: 2.8, dash: "", pts: [[0,18.3],[0.1,34.2],[0.2,45.8],[0.3,45.8],[0.4,39.2],[0.5,53.3],[0.6,45.8],[0.7,63.3],[0.8,63.3],[0.9,58.3],[1.0,65.8]] },
+              { label: t("Grid Path (44.2%)", "网格路径规划 (44.2%)"), col: "#1F9D55", w: 2.5, dash: "", pts: [[0,20.8],[0.1,25.8],[0.2,24.2],[0.3,30.8],[0.4,29.2],[0.5,35.0],[0.6,36.7],[0.7,45.8],[0.8,42.5],[0.9,45.8],[1.0,44.2]] },
+              { label: t("Object Count (42.5%)", "目标计数 (42.5%)"), col: "#5F6368", w: 2.0, dash: "5,4", pts: [[0,37.5],[0.1,30.0],[0.2,38.3],[0.3,38.3],[0.4,40.8],[0.5,38.3],[0.6,42.5],[0.7,43.3],[0.8,42.5],[0.9,42.5],[1.0,42.5]] },
+              { label: t("2D Spatial (15.0% floor)", "2D 空间关系 (锁死 15%)"), col: "#D93025", w: 2.2, dash: "3,3", pts: [[0,19.2],[0.1,16.7],[0.2,12.5],[0.3,15.8],[0.4,10.8],[0.5,14.2],[0.6,14.2],[0.7,19.2],[0.8,15.0],[0.9,15.8],[1.0,15.0]] }
             ]
           }
         };
@@ -2592,10 +2626,11 @@ python scripts/figures/render_rl_latent_space_figs.py</code></pre>
           const attrs = { d, fill: "none", stroke: s.col, "stroke-width": s.w, "stroke-linecap": "round", "stroke-linejoin": "round" };
           if (s.dash) attrs["stroke-dasharray"] = s.dash;
           svgEl("path", attrs, svg);
-          s.pts.forEach((p, k) => {
+          s.pts.forEach((p) => {
             const g = svgEl("g", {}, svg);
+            const xIdx = Math.min(sp.xLabels.length - 1, Math.max(0, Math.round(p[0] * (sp.xLabels.length - 1))));
             svgEl("circle", { cx: sx(p[0]), cy: sy(p[1]), r: 3.6, fill: s.col, stroke: "#FFFFFF", "stroke-width": 1.4 }, g);
-            bindTip(g, () => `<b>${s.label}</b><br>${sp.xLabels[k]}: <b>${p[1].toFixed(1)}</b>`);
+            bindTip(g, () => `<b>${s.label}</b><br>${sp.xLabels[xIdx]}: <b>${p[1].toFixed(1)}</b>`);
           });
           svgEl("text", { x: padL + pw + 10, y: placed[i] + 4, "font-size": 11.2, "font-weight": 600, fill: s.col, text: s.label }, svg);
         });
