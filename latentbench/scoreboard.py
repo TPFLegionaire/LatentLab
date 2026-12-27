@@ -157,12 +157,15 @@ _GENERAL_TAXONOMY_MAP: Dict[str, Dict[str, str]] = {
 SUBBENCHMARK_SPECS: Dict[str, Dict[str, object]] = {
     "robo": {
         "title": "LatentBench-Robo",
-        "title_zh": "具身操作与连续力控子榜",
-        "status": "P0 Community Ready (v1.8)",
+        "title_zh": "具身操作与表征泛化子榜",
+        "status": "Primary (Platonic P1-P6) + Track 1 (15 Models) Live",
         "simple_tasks": ["PandaLift-3D", "PandaWipe-3D"],
         "hard_tasks": ["PandaDoor-3D", "PandaStack-3D", "PandaPickPlace-3D"],
-        "absorbed_grounding": "MuJoCo 3D SE(3) Pose / MultiBody R^2 + LIBERO-384px Anchor",
+        "absorbed_grounding": "Platonic Representation & High-Level Generalization (P1-P6) + MuJoCo 3D SE(3) Pose",
         "community_p0_done": [
+            "WAE (PR #4 · 0-Reg, 0-EMA)",
+            "JAM-Small (PR #2 · Mengmouxu/JAM)",
+            "GramReg-WAM & LeWM+GramReg (PR #3 · TPFLegionaire/jepa-gramre)",
             "INTACT-Zero (Community · vanwayplus/open_solved_jepa)",
             "V-JEPA 2-AC (facebookresearch/vjepa2)",
             "LeWorldModel (lucas-maes/le-wm)",
@@ -721,6 +724,18 @@ def load_subbenchmark_leaderboard(
         )
     entries.sort(key=lambda x: (x.acc, x.overall), reverse=True)
     return entries
+
+
+def load_robo_platonic_primary_leaderboard(
+    repo_root: Optional[Path] = None,
+) -> Optional[Dict[str, object]]:
+    """Loads the LatentBench-Robo Primary (Action-First Representation & Generalization, P1-P6) JSON."""
+    root = repo_root or Path(__file__).resolve().parents[1]
+    for fname in ("v24_robo_platonic_action_primary.json", "v23_robo_platonic_primary.json"):
+        p = root / "benchmarks" / fname
+        if p.exists():
+            return json.loads(p.read_text())
+    return None
 
 
 def group_subbenchmark_by_track(entries: List[DomainBenchEntry]) -> Dict[str, List[DomainBenchEntry]]:

@@ -207,9 +207,9 @@ class MicroJEPAWorldModel(nn.Module):
 
     @torch.no_grad()
     def update_ema(self) -> None:
-        tau = self.cfg.ema_decay
-        for p_o, p_t in zip(self.encoder.parameters(), self.target_encoder.parameters()):
-            p_t.data.mul_(tau).add_(p_o.data, alpha=1.0 - tau)
+        from latentlab.infra.jepa_kernels import foreach_ema_update_
+
+        foreach_ema_update_(self.encoder, self.target_encoder, self.cfg.ema_decay)
 
     def encode(self, x: torch.Tensor) -> torch.Tensor:
         return self.encoder(x)
@@ -292,9 +292,13 @@ class MicroJEPAWorldModel(nn.Module):
         b = x_seq.shape[0]
         z0 = self.encode(x_seq[:, 0])
         with torch.no_grad():
-            z1_t = self.encode_target(x_seq[:, 1])
-            z2_t = self.encode_target(x_seq[:, 2])
-            zg_t = self.encode_target(x_goal) if x_goal is not None else None
+            if x_goal is not None:
+                tgt_all = self.encode_target(torch.cat([x_seq[:, 1], x_seq[:, 2], x_goal], dim=0))
+                z1_t, z2_t, zg_t = tgt_all.chunk(3, dim=0)
+            else:
+                tgt_all = self.encode_target(torch.cat([x_seq[:, 1], x_seq[:, 2]], dim=0))
+                z1_t, z2_t = tgt_all.chunk(2, dim=0)
+                zg_t = None
 
         # 1. JEPA 1-step & 2-step autoregressive latent prediction
         z1_p = self.predict_next(z0, a_seq[:, 0])
@@ -366,6 +370,8 @@ class MicroJEPAWorldModel(nn.Module):
             + 0.5 * loss_val
             + 1.0 * loss_probe
         )
+        if torch.compiler.is_compiling():
+            return total, {}
         metrics = {
             "tot": float(total.detach().item()),
             "jepa": float(loss_jepa.detach().item()),

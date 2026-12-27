@@ -7,7 +7,7 @@
 <p>
   <a href="https://pypi.org/project/latent-lab-native/"><img src="https://img.shields.io/pypi/v/latent-lab-native?style=flat-square&color=1F9D55&logo=pypi&logoColor=white" alt="PyPI" /></a>
   <a href="https://waynejin0918.github.io/LatentLab/?lang=en"><img src="https://img.shields.io/badge/Blog%20%26%20Demo-Live-1A73E8?style=flat-square&logo=googlechrome&logoColor=white" alt="Blog & Demo" /></a>
-  <a href="docs/RESULTS.md"><img src="https://img.shields.io/badge/Results-21%20Runs%20×%203%20Seeds-1F9D55?style=flat-square" alt="Results" /></a>
+  <a href="docs/RESULTS.md"><img src="https://img.shields.io/badge/Results-22%20Runs%20×%203%20Seeds-1F9D55?style=flat-square" alt="Results" /></a>
   <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/Roadmap-Open%20TODOs-C96442?style=flat-square" alt="Roadmap" /></a>
   <a href="docs/SUBMISSION_RULES.md"><img src="https://img.shields.io/badge/Submit%20%26%20Verify-Logs%20%2B%20JSON-6F42C1?style=flat-square" alt="Submit & Verify Rules" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-202124?style=flat-square" alt="License" /></a>
@@ -16,7 +16,8 @@
 
 <p>
   <a href="#news">News</a> ·
-  <a href="#latentbench-robo-track-1-unified-sft-leaderboard">Robo (Track 1)</a> ·
+  <a href="#latentbench-robo-track-2--primary-representation--generalization">Robo Track 2</a> ·
+  <a href="#latentbench-robo-track-1-unified-sft-leaderboard">Robo Track 1</a> ·
   <a href="docs/SUBMISSION_RULES.md">Submit &amp; Verify</a> ·
   <a href="#key-findings">Key Findings</a> ·
   <a href="#anti-collapse-zoo">Anti-Collapse Zoo</a> ·
@@ -39,8 +40,9 @@
 
 <div style="max-height: 230px; overflow-y: auto; border: 1px solid #d0d7de; border-radius: 8px; padding: 10px 14px;">
 
+- **`[2026-12-26]`** **`LatentBench-Robo Primary: Action-First Representation & Generalization` Released ([`v24` JSON](benchmarks/v24_robo_platonic_action_primary.json))**: Pure-3D MuJoCo high-level semantic control (`P1–P6`) balancing **70% Embodied Action Control &amp; Multi-Horizon Rollout Dynamics + 30% Proprio-Free Platonic Geometry** ([arXiv:2405.07987](https://arxiv.org/abs/2405.07987)). Across `20` distinct models (`3` seeds), **`LeWAM (DINOv2 · Flow Noise-Steer)` (`53.5`, `GenSR 41.7%`, `R² 25.3%`)** takes **#1**, ahead of **`DINO-WM *` (`51.2`)**, **`JAM-Small` (`46.1`, #1 Platonic `49.8%` / `SemProbe 80.6%`)**, from-scratch **`LatentLab HA-CALI *` (`42.4`, `TTC +20.8%`)**, **`V-JEPA 2-AC *` (`42.2`)**, and **`LeWAM-Scratch` (`39.8`)**, while all reactive BC baselines collapse to `0.0%` on Semantic &amp; Causal Shift (`P2/P6`).
 - **`[2026-12-26]`** **Mandatory Score Submission &amp; Verification Rule ([`docs/SUBMISSION_RULES.md`](docs/SUBMISSION_RULES.md))**: To keep all leaderboards independently verifiable, self-reported score submissions (PR or Issue) **must** follow the submission rules and attach **(1) full 3-seed run logs** (`42, 123, 2026` with CLI command, git SHA, GPU, and `CollapseGuard` output) and **(2) a detailed per-task, per-seed raw JSON** under `benchmarks/` (including provenance &amp; 4-Lock disclosures).
-- **`[2026-12-26]`** **`LatentBench-Robo` Track 1 Updated (`15` Models) — Merged [PR #4 `WAE`](https://github.com/WayneJin0918/LatentLab/pull/4) &amp; [PR #3 `GramReg`](https://github.com/WayneJin0918/LatentLab/pull/3)**: **[`WAE (Flow-Steer)`](docs/robo/wae/README.md)** sets a new **#1 (`79.5%` SR Acc / `67.1%` OOD, `0-Reg · 0-EMA` from-scratch)** (by [@Zihan-Zoe](https://github.com/Zihan-Zoe)); **`GramReg-WAM`** hits **`52.7%` SR Acc (`50.0%` Hard @ `7.0 ms`)**, `LeWM + GramReg *` hits `37.6%` (`38.9%` Hard), plus Anti-Collapse Zoo **#16 `gramreg_kalman`** (by [@TPFLegionaire](https://github.com/TPFLegionaire)). *(Track 2 Beyond-BC is currently in progress.)*
+- **`[2026-12-26]`** **`LatentBench-Robo` Track 1 Updated (`15` Models) — Merged [PR #4 `WAE`](https://github.com/WayneJin0918/LatentLab/pull/4) &amp; [PR #3 `GramReg`](https://github.com/WayneJin0918/LatentLab/pull/3)**: **[`WAE (Flow-Steer)`](docs/robo/wae/README.md)** sets a new **#1 (`79.5%` SR Acc / `67.1%` OOD, `0-Reg · 0-EMA` from-scratch)** (by [@Zihan-Zoe](https://github.com/Zihan-Zoe)); **`GramReg-WAM`** hits **`52.7%` SR Acc (`50.0%` Hard @ `7.0 ms`)**, `LeWM + GramReg *` hits `37.6%` (`38.9%` Hard), plus Anti-Collapse Zoo **#16 `gramreg_kalman`** (by [@TPFLegionaire](https://github.com/TPFLegionaire)).
 - **`[2026-12-25]`** **[`JAM-Small`](docs/robo/jam/README.md)** — **`68.6%` SR Acc (`59.2%` OOD)** on `LatentBench-Robo` Track 1 (by [@Mengmouxu](https://github.com/Mengmouxu), [PR #2](https://github.com/WayneJin0918/LatentLab/pull/2)).
 
 <details>
@@ -70,7 +72,7 @@
 
 | Sub-Benchmark | Status | Core `Simple` + `Hard` Tasks | Community Solvers |
 | :--- | :---: | :--- | :--- |
-| **`LatentBench-Robo`** | **Track 1 Live (`15` Models) · Track 2 WIP** | Track 1: 10 JEPA-tailored 3D MuJoCo SFT tasks (`5 Simple + 5 Hard`, incl. `7-DoF SE(3)` &amp; `14-DoF Bimanual`) · Track 2 (`Beyond-BC`): *In Progress* | **Live**: `WAE (PR #4)`, `JAM-Small (PR #2)`, `GramReg (PR #3)`, `LeWAM`, `DINO-WM *`, `LeWM *`, `LatentLab *`, `TD-MPC2 *`, `INTACT-Zero` · **Open TODO**: `VLA-JEPA`, `WorldVLA`, `LeRobot/OpenPI`, `DreamZero` |
+| **`LatentBench-Robo`** | **Primary + Track 1 Live** | **Primary (`P1–P6`)**: Pure-3D semantic &amp; Platonic representation generalization (`arXiv:2405.07987`) · **Track 1 (`15` Models)**: 10 JEPA-tailored 3D MuJoCo SFT tasks (`5 Simple + 5 Hard`) | **Live**: `WAE (PR #4)`, `JAM-Small (PR #2)`, `GramReg (PR #3)`, `DINO-WM *`, `V-JEPA 2-AC *`, `LeWAM`, `LeWM *`, `LatentLab *`, `TD-MPC2 *`, `INTACT-Zero` · **Open TODO**: `VLA-JEPA`, `WorldVLA`, `LeRobot/OpenPI`, `DreamZero` |
 | **`LatentBench-CUA`** | **P0 Open TODO** | `ChromiumDeploy-Sim`, `ChromiumFilter-Sim`, `ChromiumIncidentConsole-Hard` + NL Safety Shield | **P0 Open TODO**: `GUI-JEPA`, `WebDreamer`, `UI-TARS / OS-Atlas` · **P1**: `WMA-Agents`, `MobileDreamer` |
 | **`LatentBench-Gaming`** | **P0 Open TODO** | `VoxelArena3D-Sim`, `Sokoban-2Box`, `DungeonKeyLava3D-Hard`, `Sokoban-3Box` + `ARC-Depth5` | **P0 Open TODO**: `DreamerV3`, `STORM`, `DIAMOND` · **P1**: `IRIS`, `iVideoGPT`, `JEPA-Anything` |
 
@@ -78,9 +80,31 @@ Run any track via CLI: `latentbench --leaderboard --track robo | cua | gaming | 
 
 ---
 
+## `LatentBench-Robo` Track 2 · Primary: Representation &amp; Generalization
+
+> Full 20-model table, `P1–P6` breakdown &amp; reproduction guide: **[`latentbench-robo/README.md`](latentbench-robo/README.md)** ([中文版](latentbench-robo/README_ZH.md) · [arXiv:2405.07987](https://arxiv.org/abs/2405.07987)). Pure-3D high-level semantic control (`P1–P6`) weighted **70% Embodied Action Control &amp; Rollout Dynamics + 30% Proprio-Free Platonic Representation** across **20 models** (13 JEPA/WAM + `Qwen3.5-2B` &amp; `BC/IQL` refs).
+
+<p align="center">
+  <img src="assets/fig_8_latentbench_robo_track2.png" alt="LatentBench-Robo Primary: Action-First Representation & Generalization" width="96%" />
+</p>
+
+<p align="center">
+  <img src="assets/demo_robo_track2_wm_6t.gif" alt="LatentBench-Robo Primary Pure-3D P1-P6 Demos" width="96%" /><br />
+  <sub><i>Pure 3D MuJoCo rollouts (<code>P1–P6</code>, zero 2D overlays): unseen CIELAB colors, 4-object categories, En→Zh/Fr affordances, Panda→UR5e embodiment, +42° 3D view, and causal Door physics.</i></sub>
+</p>
+
+| Group | Top Methods (`3` Seeds · Locked `H=4`) | **`Primary`** | `ID-SR%` | `GenSR%` | `Sem/Caus%` | `R²(H1→4)%` | `PlatVis%` |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Pretrained WAM`** | **LeWAM (`DINOv2 · Flow`)** / **JAM-Small (`PR #2`)** | **`53.5` / `46.1`** | **`80.5%`** / `72.2%` | **`41.7%`** / `20.8%` | **`29.2%`** / `18.8%` | **`25.3%`** / `24.4%` | `47.2%` / **`49.8%`** |
+| **`Pretrained JEPA *`** | **DINO-WM `*` (`DINOv2`)** / **V-JEPA 2-AC `*`** | **`51.2` / `42.2`** | `77.8%` / `66.7%` | `37.5%` / `19.4%` | `29.2%` / `12.5%` | `23.2%` / `17.4%` | `47.1%` / `44.2%` |
+| **`Scratch JEPA / WAM`** | **LatentLab `*`** / **LeWAM-Scr** / **GramReg (`PR #3`)** / **WAE (`PR #4`)** | **`42.4` / `39.8` / `35.1` / `31.8`** | `39–69%` | `15–29%` | `19–25%` | `1–16%` | `37–42%` |
+| *`BC / VLM Refs`* | *Flow-Diff / MLP-BC (`BC`) · Qwen3.5 (`VLM`)* | *`35.7` / `35.5` · `25.7`* | *`56–83%`* | *`4–22%`* | ***`0.0%`*** | *N/A* | *`40–48%`* |
+
+---
+
 ## `LatentBench-Robo` Track 1 Unified SFT Leaderboard
 
-> Dedicated sub-benchmark folder, 10-task breakdown &amp; quick-start: **[`latentbench-robo/README.md`](latentbench-robo/README.md)** ([中文版](latentbench-robo/README_ZH.md) · [Submit &amp; Verify Rules](docs/SUBMISSION_RULES.md) · [PR #4 WAE JSON](benchmarks/v22_robo_v2_wae_no_reg_sft.json) · [PR #3 GramReg JSON](benchmarks/v21_robo_v2_with_jepa_gramreg.json) · [PR #2 JAM JSON](benchmarks/v21_robo_v2_jam_small_sft.json) · [v20 JSON](benchmarks/v20_robo_v2_with_lewam_sft.json)) — *Track 2 (`Beyond-BC / Robo-WM`) is currently in progress.*
+> Dedicated sub-benchmark docs, 10-task breakdown &amp; quick-start: **[`latentbench-robo/README.md`](latentbench-robo/README.md)** ([中文版](latentbench-robo/README_ZH.md) · [Submit &amp; Verify Rules](docs/SUBMISSION_RULES.md))
 
 <p align="center">
   <img src="assets/fig_7_latentbench_robo_v2.png" alt="LatentBench-Robo Track 1 Unified SFT Leaderboard" width="96%" />
@@ -257,7 +281,7 @@ python examples/07_jepa_pretrain_rl_moe_infra_todo.py --dry-run
 ```text
 LatentLab/
 ├── index.html                  # Interactive research blog & 10s hero demo
-├── latentbench-robo/           # Dedicated LatentBench-Robo sub-benchmark docs, 10-task breakdown & v1 archive
+├── latentbench-robo/           # Dedicated LatentBench-Robo sub-benchmark docs & task breakdown
 ├── latentlab/                  # Core JEPA models, anti-collapse zoo, envs & scaling infra
 ├── latentbench/                # 3-tier benchmark CLI, scoreboard & plug-in API
 ├── examples/                   # 8 single-file runnable demos (00..07)

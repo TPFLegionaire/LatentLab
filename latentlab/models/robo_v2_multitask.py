@@ -809,6 +809,8 @@ class LeWAMWorldActionModelV2(nn.Module):
         l_sigreg = epps_pulley_sigreg(z_both.float())
 
         total = 0.35 * l_fwd + 0.15 * l_bwd + 0.25 * l_inv + 2.0 * l_flow + self.sigreg_weight * l_sigreg
+        if torch.compiler.is_compiling():
+            return total, {}
         return total, {
             "total": float(total.item()),
             "fwd": float(l_fwd.item()),

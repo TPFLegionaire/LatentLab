@@ -1,7 +1,14 @@
 """JEPA-Native Pretrain Infra, Latent RL Infra, Sparse MoE Predictor & Large-Scale Blueprints."""
 
+from latentlab.infra.jepa_kernels import (
+    CompiledCEMPlanner,
+    CompiledJEPATrainRunner,
+    epps_pulley_cf_loss_fast,
+    foreach_ema_update_,
+)
 from latentlab.infra.moe_jepa import (
     AuxFreeTopKRouter,
+    GroupedSwiGLUExperts,
     MoEActionJEPA,
     MoEJEPAConfig,
     SparseMoEPredictorBlock,
@@ -39,9 +46,12 @@ __all__ = [
     "AsyncEMATargetUpdater",
     "AuxFreeTopKRouter",
     "BlockMaskBatch",
+    "CompiledCEMPlanner",
+    "CompiledJEPATrainRunner",
     "DataSourceSpec",
     "DistributedIsotropyReducer",
     "GaussianLatentActor",
+    "GroupedSwiGLUExperts",
     "HallucinationCalibrationBuffer",
     "JEPA_INFRA_AND_SCALING_TODOS",
     "LargeScaleJEPASpec",
@@ -59,7 +69,9 @@ __all__ = [
     "SparseMoEPredictorBlock",
     "SpatioTemporalBlockMasker",
     "VectorizedLatentImaginationEnv",
+    "epps_pulley_cf_loss_fast",
     "estimate_pretrain_budget",
+    "foreach_ema_update_",
     "gather_tokens",
     "validate_data_curriculum",
 ]

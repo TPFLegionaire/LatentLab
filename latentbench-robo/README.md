@@ -1,18 +1,71 @@
-# `LatentBench-Robo` — 3D Manipulation Sub-Benchmark (Track 1 Live · Track 2 WIP)
+# `LatentBench-Robo` — Track 2 / Primary (Generalization) + Track 1 (Robo-Std SFT)
 
-> [Main README](../README.md) · [中文版](README_ZH.md) · **[Submit &amp; Verify Rules](../docs/SUBMISSION_RULES.md)** · [PR #4 `WAE` JSON](../benchmarks/v22_robo_v2_wae_no_reg_sft.json) · [PR #3 `GramReg` JSON](../benchmarks/v21_robo_v2_with_jepa_gramreg.json) · [PR #2 `JAM-Small` JSON](../benchmarks/v21_robo_v2_jam_small_sft.json) · [v20 JSON](../benchmarks/v20_robo_v2_with_lewam_sft.json) · [v1 Archive](archive/v1_robo_lite.md)
+> [Main README](../README.md) · [中文版](README_ZH.md) · [Submit &amp; Verify Rules](../docs/SUBMISSION_RULES.md)
 
-**`LatentBench-Robo`** evaluates robotics world models, JEPA controllers, and non-JEPA baselines across self-contained 3D MuJoCo tasks (built-in `100%` scripted experts, **zero external dataset downloads**, `< 2 min` `--quick` mode):
-- **Track 1 (`Robo-Std` · Live, `15` Models)**: Unified matched-budget SFT across **10 JEPA-tailored 3D MuJoCo tasks (`5 Simple + 5 Hard`)**.
-- **Track 2 (`Beyond-BC / Robo-WM` · In Progress)**: Dedicated anti-BC world-model evaluation track currently under active development.
+**`LatentBench-Robo`** evaluates embodied world models and JEPA controllers on self-contained pure-3D MuJoCo suites (zero external downloads):
+- **Track 2 · Primary (`Action-First Representation & Generalization`, `20` Models)**: Grounded in *The Platonic Representation Hypothesis* ([arXiv:2405.07987](https://arxiv.org/abs/2405.07987)) with **70% Action Control &amp; Rollout Dynamics + 30% Proprio-Free Platonic Geometry** across `P1–P6` (`CIELAB` color, object category, `En→Zh/Fr`, `Panda→UR5e`, `+42°` 3D view, causal Door).
+- **Track 1 (`Robo-Std SFT`, `15` Models)**: Unified per-task matched-budget SFT across **10 JEPA-tailored 3D MuJoCo tasks (`5 Simple + 5 Hard`)**.
+
+---
+
+## 1. Track 2 · Primary: Representation &amp; Generalization (`P1–P6` · 3 Seeds · `20` Models)
+
+<p align="center">
+  <img src="../assets/fig_8_latentbench_robo_track2.png" alt="LatentBench-Robo Primary: Action-First Representation & Generalization" width="98%" />
+</p>
+
+<p align="center">
+  <img src="../assets/demo_robo_track2_wm_6t.gif" alt="LatentBench-Robo Primary Pure-3D P1-P6 Demos" width="98%" /><br />
+  <sub><i>Pure 3D MuJoCo high-level semantic control rollouts (<code>P1–P6</code>, zero 2D overlays): CIELAB color swap, 4-object category transfer, En→Zh/Fr affordance, Panda→UR5e embodiment, +42° 3D viewpoint, and causal spring-latch Door physics.</i></sub>
+</p>
+
+> **Action-First Protocol (`70% Action + 30% Platonic`)**: Every model trains on `48` source trajectories/task (`24` expert source demos + `24` unlabeled play; BC uses expert demos only, WMs use Hindsight Goal Relabeling &amp; multi-step rollout over locked `H=4`, zero test leakage, `3` seeds `42, 123, 2026`).
+> **`Primary = 0.40·GenSR + 0.15·ID-SR + 0.15·ActionDyn(0.65·H1..4 R² + 0.35·Surprise) + 0.15·PlatonicVis + 0.15·SemProbe`**.
+
+| Group | Method | **`Primary`** | `ID-SR%` | `GenSR%` | `Sem/Caus%` | `TTC` | `R²(H1→4)%` | `Surprise%` | `PlatVis%` | `SemProbe%` |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Pretrained WAM`** | **LeWAM (`DINOv2 · Flow Noise-Steer`)** | **`53.5 ± 1.4`** | **`80.5%`** | **`41.7%`** | **`29.2%`** | `+5.5%` | **`25.3%`** *(34→17)* | `99.5%` | `47.2%` | `66.7%` |
+| **`Pretrained JEPA *`** | **DINO-WM `*` (`DINOv2-S CEM`)** | **`51.2 ± 1.3`** | `77.8%` | `37.5%` | **`29.2%`** | `+1.4%` | `23.2%` *(33→14)* | **`99.6%`** | `47.1%` | `66.7%` |
+| **`Pretrained WAM`** | **JAM-Small (`PR #2 · DINOv3+SigLIP`, 0-Pr)** | **`46.1 ± 2.9`** | `72.2%` | `20.8%` | `18.8%` | `+7.0%` | `24.4%` *(**36**→15)* | `96.1%` | **`49.8%`** | **`80.6%`** |
+| **`Scratch JEPA *`** | **LatentLab (`HA-CALI + OpenJev *`)** | **`42.4 ± 2.8`** | `69.4%` | `29.2%` | `25.0%` | **`+20.8%`** | `15.9%` *(24→6)* | `65.0%` | `38.6%` | `63.4%` |
+| **`Pretrained JEPA *`** | **V-JEPA 2-AC `*` (`ViT-g` 1-Step CEM)** | **`42.2 ± 0.9`** | `66.7%` | `19.4%` | `12.5%` | `+8.3%` | `17.4%` *(28→10)* | `96.9%` | `44.2%` | `73.2%` |
+| **`Scratch WAM`** | **LeWAM-Scratch (`+Flow Noise-Steer`)** | **`39.8 ± 3.1`** | `69.4%` | `19.4%` | `18.8%` | `+11.1%` | `9.2%` *(11→5)* | `80.0%` | `39.9%` | `70.4%` |
+| *`BC Lower Ref`* | *Flow-Diffusion (`8-Step`) / MLP-BC [BC Ref]* | *`35.7` / `35.5`* | *`75–83%`* | *`18–22%`* | ***`0.0%`*** | *`+0.0%`* | *N/A* | *N/A* | *`42–48%`* | *`52–67%`* |
+| **`Scratch JEPA *`** | **LeWM + GramReg `*` (`PR #3 · CEM`)** | **`35.1 ± 3.4`** | `47.2%` | `19.4%` | `22.9%` | `+11.1%` | `15.6%` *(27→5)* | `44.4%` | `36.8%` | `72.2%` |
+| **`Scratch MBRL *`** | **TD-MPC2 `*` (`SimNorm Q-MPPI`)** | **`33.7 ± 3.6`** | `52.8%` | `22.2%` | `20.8%` | `+11.1%` | `0.0%` | `55.5%` | `33.1%` | `60.2%` |
+| *`BC Lower Ref`* | *ACT (`CVAE`) / Offline IQL / DDPM-10 [Ref]* | *`33.2` / `29.9` / `19.8`* | *`17–69%`* | *`0–18%`* | *`0–4%`* | *`+0.0%`* | *N/A* | *N/A* | *`42–46%`* | *`48–73%`* |
+| **`Scratch WAM`** | **GramReg-WAM (`PR #3 · PRAG-Reflow`)** | **`33.1 ± 3.5`** | `47.2%` | `13.9%` | `14.6%` | `+13.9%` | `6.2%` *(11→2)* | `84.8%` | `40.0%` | `63.0%` |
+| **`Scratch WAM`** | **WAE-JEPA (`PR #4 · 0-Reg+8KB Mem`)** | **`31.8 ± 3.1`** | `38.9%` | `15.3%` | `18.8%` | `+12.5%` | `1.3%` | `87.9%` | `42.1%` | `58.8%` |
+| **`Scratch Spec`** | **INTACT-Zero (`Keypoint + SigLIP`)** | **`30.4 ± 2.7`** | `52.8%` | `5.5%` | `6.2%` | `+2.8%` | `12.6%` *(22→3)* | `78.5%` | `40.8%` | `58.3%` |
+| **`Scratch JEPA *`** | **LeWM `*` (`SIGReg No-EMA · CEM`)** | **`28.6 ± 2.5`** | `44.4%` | `8.3%` | `10.4%` | `+5.6%` | `13.2%` *(21→7)* | `57.6%` | `37.7%` | `57.4%` |
+| *`VLM Upper Ref`* | *Qwen3.5-2B Direct VLA / `+ JEV *` [VLM Ref]* | *`25.7` / `22.6`* | *`56%` / `28%`* | *`4.2%` / `1.4%`* | ***`0.0%`*** | *`+0–1.4%`* | *N/A / `3.7%`* | *N/A / `7.4%`* | *`38–40%`* | *`65–76%`* |
+| **`Scratch Base`** | **Vanilla JEPA (`Base L2 Floor`)** | **`14.2 ± 1.4`** | `8.3%` | `1.4%` | `2.1%` | `+1.4%` | `1.4%` *(5→0)* | `43.0%` | `36.8%` | `29.6%` |
+
+<details>
+<summary><b>Pure-3D High-Level Semantic Suite (<code>P1–P6</code>) &amp; Per-Task Zero-Shot GenSR (%)</b></summary>
+
+| ID | Task (Pure 3D MuJoCo) | Train Source → Zero-Shot Unseen Target | Top Verified 3-Seed Results |
+| :---: | :--- | :--- | :--- |
+| **`P1`** | `CIELAB Color Gen` (`Stack`) | Red/Yellow/Blue cubes → unseen Orange/Violet + order swap + 8-Hue CIELAB wheel | `DINO-WM 67%`, `LeWAM 58%`, `LatentLab 42%`, `JAM / V-JEPA2 33%` |
+| **`P2`** | `Object Category` (`PickPlace`) | 4-object clutter: Milk+Bread demos → zero-shot 4-step Can+Cereal | `LeWAM / DINO-WM 17%`, `JAM / LatentLab / LeWAM-Scr / GramReg 8%` *(All BC `0%`)* |
+| **`P3`** | `En→Zh/Fr Affordance` (`NutAssembly`) | English `SquareNut→Peg1` → unseen Chinese/French `RoundNut→Peg2` | `0.0%` *(Open Frontier)* |
+| **`P4`** | `Panda → UR5e` (`Stack`) | White Franka `Panda` → unseen blue/silver `UR5e` + Robotiq gripper | `0.0%` *(Open Frontier)* |
+| **`P5`** | `+42° 3D View` (`Stack`) | Front camera + neutral lighting → `+42°` 3D rotated camera + warm light + oak table | `LeWAM 75%`, `DINO-WM 42%`, `LatentLab / V-JEPA2 33%` |
+| **`P6`** | `Causal Door Physics` (`Door`) | Standard spring latch → `3.5×` stiff damping shift + irreversible jam hazard | `LeWAM / DINO-WM 100%`, `LatentLab 92%`, `GramReg / TD-MPC2 83%`, `WAE 75%` *(All BC `0%`)* |
+
+</details>
+
+- **Action-First + Flow-Steering Wins (`LeWAM 53.5` #1)**: On the exact same `DINOv2-S` backbone, **`LeWAM (+Flow Noise-Steer)` (`53.5`, `GenSR 41.7%`, `R² 25.3%`)** beats **`DINO-WM *` (`51.2`, `37.5%`, `23.2%`)** across every metric; from scratch, **`LeWAM-Scratch` (`39.8`)** beats pure-CEM **`LeWM *` (`28.6`)** by **`+11.2` points**.
+- **Balanced Ranking — No More Inflated Frozen Backbones**: Under `70% Action + 30% Platonic`, 1-step frozen **`V-JEPA 2-AC *` (`42.2`, `GenSR 19.4%`)** sits honestly behind `LeWAM (53.5)`, `DINO-WM * (51.2)`, `JAM-Small (46.1)`, and 100% from-scratch **`LatentLab HA-CALI *` (`42.4`, `TTC +20.8%` #1)**, while **`JAM-Small`** leads proprio-free Platonic representation (`49.8%` / `SemProbe 80.6%`) and `H=1` physics fidelity (`35.9%`).
+- **Action Dynamics + Platonic Convergence Drive Generalization (`r = +0.64` / `r = +0.49`)**: All reactive BC policies (`Flow-Diff / MLP / ACT / DDPM`) achieve strong `ID-SR` (`69–83%`) yet plunge to **`0.0%` on Semantic &amp; Causal Shift (`P2/P6`)**; `P3 (En→Zh/Fr)` and `P4 (Panda→UR5e)` remain `0.0%` open community frontiers.
+
+---
+
+## 2. Track 1 Unified SFT Leaderboard (`15` Models · 3 Seeds · `Robo-Std`)
 
 <p align="center">
   <img src="../assets/fig_7_latentbench_robo_v2.png" alt="LatentBench-Robo Track 1 Unified SFT Leaderboard" width="98%" />
 </p>
-
----
-
-## 1. Track 1 Unified Leaderboard (`15` Models · 3 Seeds · All Methods SFT)
 
 > **Role Labels (By Architectural Design, Not Task History)**: **`Baseline`** = Non-JEPA control policy (`Flow-Diffusion`) · **`Generalist *`** = Domain-agnostic latent world-model / JEPA architecture whose core formulation is generic `(o_t, a_t) → z_{t+1}` dynamics without robotics-specific action-chunk flow or manipulation inductive bias (`DINO-WM`, `LeWM + GramReg`, `LeWM`, `LatentLab`, `TD-MPC2`) · **`Specialist`** = Purpose-built embodied / robotics architecture (`WAE`, `JAM-Small`, `GramReg-WAM`, `LeWAM`, `INTACT-Zero`).
 >
@@ -61,7 +114,7 @@
 
 ---
 
-## 2. Key Findings
+## 3. Track 1 Key Findings
 
 - **`WAE (PR #4)` sets a new Track 1 #1 (`79.5%` SR Acc / `67.1%` OOD) 100% from-scratch with zero distributional regularizers (`0-SIGReg`, `0-EMA`)**: Action-First warmup + Markovian inverse-dynamics anchoring + action-free `8 KB` recurrent memory writes prevent collapse across `30/30` runs (`CollapseGuard std ∈ [0.60, 0.68]`), hitting **`100%` on `Distractor`, `Bifurcate`, `Occlusion`, and `CamShift`**, **`80.6%` on `Stack-2Stage`**, and **`94.4%` on `SE3-7D`** at `5.26–9.49 ms/step` (`100%` safety; see full 4-Lock context & dual-endpoint disclosures in [`docs/robo/wae/README.md`](../docs/robo/wae/README.md)).
 - **`JAM-Small (PR #2)` leads pretrained vision WAMs (`68.6% ± 4.4%` SR, `59.2%` OOD) using dual RGB + SigLIP only (no proprioception)**: Fine-tuning the last 8 `DINOv3-S/16` blocks with dual `VISReg` hits **`97.2%` on `SE3-7D`**, **`55.6%` on `Bimanual-14D`** (#1), and **`83.3%` unseen paraphrase SR on `Bifurcate`** (#1) at `21.8 ms/step` (`100%` safety).
@@ -71,7 +124,7 @@
 
 ---
 
-## 3. Benchmark Suite & Protocol (`Robo-Std`)
+## 4. Track 1 Benchmark Suite & Protocol (`Robo-Std`)
 
 <p align="center">
   <img src="../assets/demo_robo_simple_5t.gif" alt="LatentBench-Robo Simple-5T Live MuJoCo Demos" width="98%" /><br />
@@ -97,7 +150,7 @@
 
 ---
 
-## 4. Quick Start, Score Submission &amp; Verification Rules
+## 5. Quick Start, Score Submission &amp; Verification Rules
 
 > [!IMPORTANT]
 > **Mandatory Verification Rule for Self-Reported Scores ([Full Rules](../docs/SUBMISSION_RULES.md)):**
@@ -112,7 +165,12 @@ python3 scripts/repro/run_v20_lewam_and_lewm_sft_addon.py \
   --mode worker --task panda_door_causal --gpu 0 --quick \
   --mj-python "$LATENTBENCH_MUJOCO_PYTHON" --out /tmp/robo_quick.json
 
-# Reproduce PR #3 (GramReg) / PR #4 (WAE) / v20 & re-render Figure 7
+# Reproduce Primary (Action-First Representation & Generalization, P1-P6) & re-render Figure 8 / pure-3D Demo GIF
+python3 scripts/repro/run_v24_robo_platonic_action_primary.py --mode coordinator --gpus 0,1,2,3 --mj-python "$LATENTBENCH_MUJOCO_PYTHON"
+python3 scripts/figures/render_robo_track2_chart.py
+python3 scripts/figures/render_robo_demos_gif.py --mj-python "$LATENTBENCH_MUJOCO_PYTHON"
+
+# Reproduce Track 1: PR #3 (GramReg) / PR #4 (WAE) / v20 & re-render Figure 7
 python3 scripts/repro/run_v21_jepa_gramreg_addon.py --mode coordinator --mj-python "$LATENTBENCH_MUJOCO_PYTHON" --out /tmp/v21_gramreg.json
 python3 scripts/repro/run_wae_robo_v2.py --quick --tasks panda_lift_distractor panda_stack_2stage
 python3 scripts/figures/render_v19_robo_v2_chart.py

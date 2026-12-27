@@ -130,9 +130,20 @@
 
 ---
 
-## 七、`LatentBench-Robo` Track 1 具身三维操作子榜（`15` 模型 · 全员 SFT 对比；*Track 2 制作中*）
+## 七、`LatentBench-Robo` Primary 表征与泛化主榜 &amp; Track 1 统一 SFT 子榜
 
-> 完整子榜手册见 **[`latentbench-robo/README_ZH.md`](../latentbench-robo/README_ZH.md)**（[English](../latentbench-robo/README.md) · **[提交分数与复核规范](SUBMISSION_RULES.md)** · [v1 归档](../latentbench-robo/archive/v1_robo_lite.md)），原始 3-Seed 账本：[`v22_robo_v2_wae_no_reg_sft.json`](../benchmarks/v22_robo_v2_wae_no_reg_sft.json)（PR #4）、[`v21_robo_v2_with_jepa_gramreg.json`](../benchmarks/v21_robo_v2_with_jepa_gramreg.json)（PR #3）、[`v21_robo_v2_jam_small_sft.json`](../benchmarks/v21_robo_v2_jam_small_sft.json)（PR #2）与 [`v20_robo_v2_with_lewam_sft.json`](../benchmarks/v20_robo_v2_with_lewam_sft.json)。
+> 完整子榜手册见 **[`latentbench-robo/README_ZH.md`](../latentbench-robo/README_ZH.md)**（[English](../latentbench-robo/README.md) · **[提交与复核规范](SUBMISSION_RULES.md)**），原始 3-Seed 账本归档于 [`benchmarks/`](../benchmarks/)。
+
+### 7.1 Primary：动作优先 · 表征与泛化主榜（`P1–P6` · 纯 3D MuJoCo · `arXiv:2405.07987`）
+
+![LatentBench-Robo Primary Action-First Representation & Generalization](../assets/fig_8_latentbench_robo_track2.png)
+
+围绕 *The Platonic Representation Hypothesis*（Isola et al., ICML 2024）构建 6 项纯 3D 高层语义控制任务（`P1–P6`），以 **70% 具身动作控制与多步展开动力学 + 30% 无本体柏拉图表征** 为综合主分，在 **`20` 个架构（`13` 个 JEPA/WAM + `Qwen3.5` VLM 与 `BC/IQL` 参考线）** 上进行 3-Seed 实测（统一 `H=4` 规划，纯视觉 JEPA 原生视觉目标）：
+
+- **`LeWAM (DINOv2 · Flow Noise-Steer)` 登顶 #1（`53.5`）**：`ID 80.5%`、`GenSR 41.7%`、`Sem/Causal 29.2%`（`P2=17%`、`P6=100%`）、多步展开 `R²(H=1→4)` **`34.5% → 27.7% → 22.3% → 16.7%`**（均分 `25.3%` 第一），同底座全面超越 **`DINO-WM *`（`51.2`）**；从头组 **`LeWAM-Scratch`（`39.8`）** 同样领先纯 CEM **`LeWM *`（`28.6`）** `+11.2` 分。
+- **合理均衡排名**：**`JAM-Small`（`46.1`，零本体）** 拿下无本体柏拉图表征（`49.8%` / `SemProbe 80.6%`）与 `H=1 R²`（`35.9%`）双第一；纯从头 **`LatentLab HA-CALI *`（`42.4`，`TTC +20.8%`）** 超越单步冻结 **`V-JEPA 2-AC *`（`42.2`）**；全部反应式 BC 基线（`Flow-Diff 35.7`、`MLP-BC 35.5`、`ACT 33.2`）在语义与因果偏移上全线跌至 `0.0%`，而动作动力学与零样本泛化相关性达 **`r = +0.64`**（无本体柏拉图表征 `r = +0.49`）。
+
+### 7.2 Track 1：统一 SFT 具身操作子榜（`15` 模型 · `Robo-Std`）
 
 ![LatentBench-Robo Track 1 Unified SFT Leaderboard](../assets/fig_7_latentbench_robo_v2.png)
 

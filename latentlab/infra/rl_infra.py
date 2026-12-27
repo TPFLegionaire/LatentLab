@@ -22,10 +22,11 @@ This module provides three coupled RL-infra components tailored for JEPA post-tr
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, Dict, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 
 class PessimisticEnsemblePredictor(nn.Module):
@@ -34,6 +35,9 @@ class PessimisticEnsemblePredictor(nn.Module):
     Instead of duplicating an entire `1B` predictor `K` times, shares the heavy spatial trunk and
     attaches `K` orthogonally-initialized residual projection adapters (`<3%` parameter overhead)
     to measure epistemic rollout disagreement `Std_k(z_{t+1}^{(k)})`.
+
+    Uses version-tracked batched `torch.bmm` across all `K` adapters simultaneously (zero Python
+    per-head launch loop, 100% compatible with `ens.adapters` training/recalibration).
 
     Caveat (shared-trunk common-mode bias): because all adapters branch off the shared `base_predict_fn`
     output `p_base`, common-mode OOD errors in the shared trunk can still yield `disagreement ≈ 0`
@@ -65,18 +69,42 @@ class PessimisticEnsemblePredictor(nn.Module):
             torch.manual_seed(1000 + k * 37)
             nn.init.orthogonal_(ad[1].weight, gain=0.8 + 0.15 * k)
             nn.init.normal_(ad[3].weight, std=0.04)
+        self._batched_cache: Optional[Tuple[Tuple[int, ...], torch.device, torch.dtype, Tuple[torch.Tensor, ...]]] = None
+
+    def _get_batched_weights(self, device: torch.device, dtype: torch.dtype) -> Tuple[torch.Tensor, ...]:
+        if not torch.compiler.is_compiling():
+            versions = tuple(p._version for p in self.adapters.parameters())
+            c = self._batched_cache
+            if c is not None and c[0] == versions and c[1] == device and c[2] == dtype:
+                return c[3]
+        ln_w = torch.stack([ad[0].weight for ad in self.adapters], dim=0).to(device=device, dtype=dtype).unsqueeze(1)
+        ln_b = torch.stack([ad[0].bias for ad in self.adapters], dim=0).to(device=device, dtype=dtype).unsqueeze(1)
+        w1_t = torch.stack([ad[1].weight.t() for ad in self.adapters], dim=0).to(device=device, dtype=dtype).contiguous()
+        b1 = torch.stack([ad[1].bias for ad in self.adapters], dim=0).to(device=device, dtype=dtype).unsqueeze(1)
+        w2_t = torch.stack([ad[3].weight.t() for ad in self.adapters], dim=0).to(device=device, dtype=dtype).contiguous()
+        b2 = torch.stack([ad[3].bias for ad in self.adapters], dim=0).to(device=device, dtype=dtype).unsqueeze(1)
+        packed = (ln_w, ln_b, w1_t, b1, w2_t, b2)
+        if not torch.is_grad_enabled() and not torch.compiler.is_compiling():
+            self._batched_cache = (versions, device, dtype, packed)
+        return packed
 
     def step_with_uncertainty(
         self,
         z: torch.Tensor,
         action: torch.Tensor,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
-        """Returns `(z_next_mean, epistemic_disagreement_per_sample)`."""
+        """Returns `(z_next_mean, epistemic_disagreement_per_sample)` via fused batched K-head GEMM."""
         z_base = self.base_predict_fn(z, action)
         p_base = z_base.mean(dim=1) if z_base.ndim == 3 else z_base
         inp = torch.cat([p_base, action.to(p_base.dtype)], dim=-1)
-        preds = torch.stack([p_base + 0.15 * ad(inp) for ad in self.adapters], dim=0)  # (K, B, D)
-        disagreement = preds.float().std(dim=0, unbiased=False).mean(dim=-1)  # (B,)
+        ln_w, ln_b, w1_t, b1, w2_t, b2 = self._get_batched_weights(inp.device, inp.dtype)
+        # Single LayerNorm + batched (K, B, Din) @ (K, Din, H) -> SiLU -> @ (K, H, D)
+        x_norm = F.layer_norm(inp, (inp.shape[-1],))
+        x_k = x_norm.unsqueeze(0) * ln_w + ln_b
+        h1 = F.silu(torch.bmm(x_k, w1_t) + b1)
+        deltas = torch.bmm(h1, w2_t) + b2  # (K, B, D)
+        # std(p_base + 0.15 * delta) == 0.15 * std(delta) (eliminates (K, B, D) add!)
+        disagreement = 0.15 * deltas.float().std(dim=0, unbiased=False).mean(dim=-1)  # (B,)
         return z_base, disagreement
 
 
@@ -89,6 +117,7 @@ class LatentRolloutBatch:
     pessimistic_returns: torch.Tensor  # (B, G)
     raw_returns: torch.Tensor      # (B, G)
     mean_uncertainty: float
+    pz_traj: Optional[torch.Tensor] = None  # Cached (B * G, H, D) pooled states (avoids recomputing world model in GRPO!)
 
 
 class GaussianLatentActor(nn.Module):
@@ -147,6 +176,54 @@ class VectorizedLatentImaginationEnv:
         self.ensemble_predictor = ensemble_predictor
         self.gamma = gamma
         self.pessimism_coef = pessimism_coef
+        self._use_bf16 = False
+        self._compiled_rollout: Optional[Callable[..., Any]] = None
+
+    def enable_fast_mode(self, bf16: bool = True, compile_step: bool = True) -> None:
+        """Enables BF16 autocast and full-graph CUDA-Graph (`reduce-overhead`) compiled rollout on CUDA."""
+        self._use_bf16 = bool(bf16 and torch.cuda.is_available())
+        self._compiled_rollout = None
+        if compile_step and torch.cuda.is_available():
+            self._compiled_rollout = torch.compile(self._rollout_inner, mode="reduce-overhead")
+
+    def _rollout_inner(
+        self,
+        actor: GaussianLatentActor,
+        zc: torch.Tensor,
+        pg: torch.Tensor,
+        horizon: int,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        bg = zc.shape[0]
+        acts_list = []
+        logp_list = []
+        pz_list = []
+        raw_ret = torch.zeros(bg, device=zc.device, dtype=torch.float32)
+        pess_ret = torch.zeros(bg, device=zc.device, dtype=torch.float32)
+        unc_acc = torch.zeros((), device=zc.device, dtype=torch.float32)
+        disc = 1.0
+
+        for _ in range(horizon):
+            pz = self.pool_fn(zc) if zc.ndim == 3 else zc
+            pz_list.append(pz)
+            at, lp = actor.sample_and_log_prob(pz, pg)
+            rew = self.reward_fn(pz, pg, at).float()
+            zc, unc = self.ensemble_predictor.step_with_uncertainty(zc, at)
+            raw_ret = raw_ret + disc * rew
+            pess_ret = pess_ret + disc * (rew - self.pessimism_coef * unc)
+            unc_acc = unc_acc + unc.mean()
+            acts_list.append(at)
+            logp_list.append(lp)
+            disc *= self.gamma
+
+        return (
+            zc,
+            torch.stack(acts_list, dim=1),
+            torch.stack(logp_list, dim=1),
+            pess_ret,
+            raw_ret,
+            unc_acc / float(max(1, horizon)),
+            torch.stack(pz_list, dim=1),
+        )
 
     @torch.no_grad()
     def rollout_groups(
@@ -165,32 +242,33 @@ class VectorizedLatentImaginationEnv:
             zc = z0_states.unsqueeze(1).expand(b_sz, group_size, -1).reshape(bg, z0_states.shape[-1])
         pg = zg_pooled.unsqueeze(1).expand(b_sz, group_size, -1).reshape(bg, zg_pooled.shape[-1])
 
-        acts_list = []
-        logp_list = []
-        raw_ret = torch.zeros(bg, device=z0_states.device)
-        pess_ret = torch.zeros(bg, device=z0_states.device)
-        unc_acc = 0.0
+        runner = self._compiled_rollout if self._compiled_rollout is not None else self._rollout_inner
+        if self._compiled_rollout is not None and z0_states.is_cuda:
+            torch.compiler.cudagraph_mark_step_begin()
+        if self._use_bf16 and z0_states.is_cuda:
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                zc_end, acts, logps, pess_ret, raw_ret, mean_unc, pz_traj = runner(actor, zc, pg, horizon)
+        else:
+            zc_end, acts, logps, pess_ret, raw_ret, mean_unc, pz_traj = runner(actor, zc, pg, horizon)
 
-        for t in range(horizon):
-            pz = self.pool_fn(zc) if zc.ndim == 3 else zc
-            at, lp = actor.sample_and_log_prob(pz, pg)
-            rew = self.reward_fn(pz, pg, at).float()
-            zc, unc = self.ensemble_predictor.step_with_uncertainty(zc, at)
-            disc = self.gamma**t
-            raw_ret = raw_ret + disc * rew
-            pess_ret = pess_ret + disc * (rew - self.pessimism_coef * unc)
-            unc_acc += float(unc.mean().item())
-            acts_list.append(at)
-            logp_list.append(lp)
+        if self._compiled_rollout is not None:
+            # Detach outputs from static CUDAGraph memory pool so callers can safely retain `rb`
+            zc_end = zc_end.clone()
+            acts = acts.clone()
+            logps = logps.clone()
+            pess_ret = pess_ret.clone()
+            raw_ret = raw_ret.clone()
+            pz_traj = pz_traj.clone()
 
         return LatentRolloutBatch(
-            z0_grouped=zc,
+            z0_grouped=zc_end,
             zg_grouped=pg,
-            actions=torch.stack(acts_list, dim=1),
-            old_log_probs=torch.stack(logp_list, dim=1),
+            actions=acts,
+            old_log_probs=logps,
             pessimistic_returns=pess_ret.view(b_sz, group_size),
             raw_returns=raw_ret.view(b_sz, group_size),
-            mean_uncertainty=round(unc_acc / float(max(1, horizon)), 5),
+            mean_uncertainty=round(float(mean_unc.item()), 5),
+            pz_traj=pz_traj,
         )
 
 
@@ -215,65 +293,102 @@ class LatentGRPOTrainer:
             p.requires_grad_(False)
         self.pool_fn = pool_fn
         self.predict_next_fn = predict_next_fn
+        self.lr = lr
         self.kl_beta = kl_beta
         self.clip_eps = clip_eps
+        self._use_bf16 = False
         self.opt = torch.optim.AdamW(self.actor.parameters(), lr=lr, weight_decay=1e-3)
+
+    def enable_fast_mode(self, bf16: bool = True, fused_adamw: bool = True) -> None:
+        """Enables BF16 autocast and fused CUDA AdamW for Latent-GRPO policy updates."""
+        self._use_bf16 = bool(bf16 and torch.cuda.is_available())
+        if fused_adamw and torch.cuda.is_available() and next(self.actor.parameters()).is_cuda:
+            self.opt = torch.optim.AdamW(self.actor.parameters(), lr=self.lr, weight_decay=1e-3, fused=True)
 
     def update_from_group_rollout(
         self,
         z0_states: torch.Tensor,
         zg_pooled: torch.Tensor,
         batch: LatentRolloutBatch,
+        return_metrics: bool = True,
     ) -> Dict[str, float]:
         b_sz, g_sz = batch.pessimistic_returns.shape
-        bg, horizon, _ = batch.actions.shape
+        bg, horizon, a_dim = batch.actions.shape
 
         # Group-relative normalized advantage A_{i, g} = (R_{i, g} - mean_g) / (std_g + eps)
         ret_g = batch.pessimistic_returns
         adv = ((ret_g - ret_g.mean(dim=1, keepdim=True)) / (ret_g.std(dim=1, unbiased=False, keepdim=True) + 1e-4)).reshape(
             bg
         )
-
-        if z0_states.ndim == 3:
-            zc = z0_states.unsqueeze(1).expand(b_sz, g_sz, -1, -1).reshape(bg, z0_states.shape[1], z0_states.shape[2])
-        else:
-            zc = z0_states.unsqueeze(1).expand(b_sz, g_sz, -1).reshape(bg, z0_states.shape[-1])
         pg = batch.zg_grouped
 
-        new_lps = []
-        kl_terms = []
-        for t in range(horizon):
-            pz = (self.pool_fn(zc) if zc.ndim == 3 else zc).detach()
-            at = batch.actions[:, t, :]
-            new_lps.append(self.actor.log_prob(pz, pg, at))
-            mean_cur, std_cur = self.actor.dist_params(pz, pg)
+        # Build or reuse cached pooled trajectory (B*G, H, D) — eliminates H redundant world-model steps!
+        if batch.pz_traj is not None:
+            pz_all = batch.pz_traj.detach()
+        else:
+            if z0_states.ndim == 3:
+                zc = z0_states.unsqueeze(1).expand(b_sz, g_sz, -1, -1).reshape(bg, z0_states.shape[1], z0_states.shape[2])
+            else:
+                zc = z0_states.unsqueeze(1).expand(b_sz, g_sz, -1).reshape(bg, z0_states.shape[-1])
+            pz_steps = []
             with torch.no_grad():
-                mean_ref, std_ref = self.ref_actor.dist_params(pz, pg)
-                zc = self.predict_next_fn(zc, at)
+                for t in range(horizon):
+                    pz_steps.append(self.pool_fn(zc) if zc.ndim == 3 else zc)
+                    zc = self.predict_next_fn(zc, batch.actions[:, t, :])
+            pz_all = torch.stack(pz_steps, dim=1)
+
+        # Fuse all H steps into 1 single batched pass over (B*G*H, D) AND reuse (mean_cur, std_cur)
+        # for BOTH tanh-squashed log_prob and exact diagonal Gaussian KL (2*H -> 1 actor forward!)
+        bgh = bg * horizon
+        pz_flat = pz_all.reshape(bgh, -1)
+        pg_flat = pg.unsqueeze(1).expand(bg, horizon, pg.shape[-1]).reshape(bgh, -1)
+        act_flat = batch.actions.reshape(bgh, a_dim).clamp(-1.0 + 1e-6, 1.0 - 1e-6)
+        raw_a_flat = torch.atanh(act_flat.float())
+
+        ctx_mgr = (
+            torch.amp.autocast("cuda", dtype=torch.bfloat16)
+            if (self._use_bf16 and pz_flat.is_cuda)
+            else torch.amp.autocast("cpu", enabled=False)
+        )
+        with ctx_mgr:
+            mean_cur, std_cur = self.actor.dist_params(pz_flat, pg_flat)
+            with torch.no_grad():
+                mean_ref, std_ref = self.ref_actor.dist_params(pz_flat, pg_flat)
+
+            mc, sc = mean_cur.float(), std_cur.float()
+            mr, sr = mean_ref.float(), std_ref.float()
+            gauss_lp = -0.5 * (((raw_a_flat - mc) / (sc + 1e-6)).pow(2) + 2.0 * sc.log() + 1.837877)
+            lp_flat = (gauss_lp - torch.log((1.0 - act_flat.float().pow(2)).clamp_min(1e-6))).sum(dim=-1)
+            new_lp_sum = lp_flat.view(bg, horizon).sum(dim=1)
+
             # Exact closed-form diagonal Gaussian KL (invariant under the tanh bijection)
-            var_ratio = (std_cur / (std_ref + 1e-6)).pow(2)
-            mean_term = ((mean_cur - mean_ref) / (std_ref + 1e-6)).pow(2)
-            kl = 0.5 * (var_ratio + mean_term - 1.0 - var_ratio.clamp_min(1e-8).log()).sum(dim=-1)
-            kl_terms.append(kl)
+            var_ratio = (sc / (sr + 1e-6)).pow(2)
+            mean_term = ((mc - mr) / (sr + 1e-6)).pow(2)
+            kl_flat = 0.5 * (var_ratio + mean_term - 1.0 - var_ratio.clamp_min(1e-8).log()).sum(dim=-1)
+            kl_pen = kl_flat.view(bg, horizon).mean(dim=1)
 
-        new_lp_sum = torch.stack(new_lps, dim=1).sum(dim=1)
-        old_lp_sum = batch.old_log_probs.sum(dim=1).detach()
-        ratio = (new_lp_sum - old_lp_sum).clamp(-4.0, 4.0).exp()
-        surr1 = ratio * adv.detach()
-        surr2 = torch.clamp(ratio, 1.0 - self.clip_eps, 1.0 + self.clip_eps) * adv.detach()
-        kl_pen = torch.stack(kl_terms, dim=1).mean(dim=1)
+            old_lp_sum = batch.old_log_probs.float().sum(dim=1).detach()
+            ratio = (new_lp_sum - old_lp_sum).clamp(-4.0, 4.0).exp()
+            surr1 = ratio * adv.float().detach()
+            surr2 = torch.clamp(ratio, 1.0 - self.clip_eps, 1.0 + self.clip_eps) * adv.float().detach()
+            loss = -torch.minimum(surr1, surr2).mean() + self.kl_beta * kl_pen.mean()
 
-        loss = -torch.minimum(surr1, surr2).mean() + self.kl_beta * kl_pen.mean()
         self.opt.zero_grad(set_to_none=True)
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(self.actor.parameters(), 1.0)
+        torch.nn.utils.clip_grad_norm_(self.actor.parameters(), 1.0, foreach=True)
         self.opt.step()
 
+        if not return_metrics:
+            return {}
+        # Coalesce 4 separate `.item()` GPU-CPU stalls into 1 single 4-element D2H transfer!
+        stats_vec = torch.stack(
+            [loss.detach(), batch.pessimistic_returns.mean(), batch.raw_returns.mean(), kl_pen.mean().detach()]
+        ).tolist()
         return {
-            "loss": round(float(loss.item()), 5),
-            "pessimistic_return": round(float(batch.pessimistic_returns.mean().item()), 4),
-            "raw_return": round(float(batch.raw_returns.mean().item()), 4),
-            "kl_drift": round(float(kl_pen.mean().item()), 5),
+            "loss": round(float(stats_vec[0]), 5),
+            "pessimistic_return": round(float(stats_vec[1]), 4),
+            "raw_return": round(float(stats_vec[2]), 4),
+            "kl_drift": round(float(stats_vec[3]), 5),
             "epistemic_unc": batch.mean_uncertainty,
         }
 

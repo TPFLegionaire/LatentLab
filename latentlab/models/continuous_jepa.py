@@ -26,6 +26,8 @@ from latentlab.models.micro_jepa import AdaLNSpatialBlock, ConvSpatialEncoder
 
 def epps_pulley_sigreg(z: torch.Tensor, n_proj: int = 96) -> torch.Tensor:
     """Exact Cramer-Wold 1D-projection Gaussian characteristic-function loss (LeJEPA / LeWM)."""
+    from latentlab.infra.jepa_kernels import epps_pulley_cf_loss_fast
+
     zf = z.float().reshape(-1, z.shape[-1])
     if zf.shape[0] < 4:
         return zf.new_tensor(0.0)
@@ -35,12 +37,7 @@ def epps_pulley_sigreg(z: torch.Tensor, n_proj: int = 96) -> torch.Tensor:
 
     u = F.normalize(torch.randn(zf.shape[-1], n_proj, device=zf.device, dtype=torch.float32), dim=0)
     proj = (zc / std.clamp(min=1e-3)) @ u  # (N, M)
-    t_pts = torch.tensor([0.5, 1.0, 1.5, 2.0], device=zf.device, dtype=torch.float32).view(1, 1, -1)
-    pt = proj.unsqueeze(-1) * t_pts
-    re_emp = torch.cos(pt).mean(dim=0)
-    im_emp = torch.sin(pt).mean(dim=0)
-    target_cf = torch.exp(-0.5 * t_pts.squeeze(0).pow(2))
-    l_cf = ((re_emp - target_cf).pow(2) + im_emp.pow(2)).mean()
+    l_cf = epps_pulley_cf_loss_fast(proj)
     return l_std + 2.5 * l_cf
 
 
@@ -170,9 +167,9 @@ class ContinuousActionJEPA(nn.Module):
 
     @torch.no_grad()
     def update_ema(self) -> None:
-        tau = self.cfg.ema_decay
-        for p_o, p_t in zip(self.encoder.parameters(), self.target_encoder.parameters()):
-            p_t.data.mul_(tau).add_(p_o.data, alpha=1.0 - tau)
+        from latentlab.infra.jepa_kernels import foreach_ema_update_
+
+        foreach_ema_update_(self.encoder, self.target_encoder, self.cfg.ema_decay)
 
     def _apply_domain_norm(self, z: torch.Tensor, domain_ids: Optional[torch.Tensor]) -> torch.Tensor:
         if self.domain_norms is None or domain_ids is None:

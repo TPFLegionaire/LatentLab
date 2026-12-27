@@ -34,6 +34,7 @@ IV. Dynamics- & Control-Grounded Anti-Collapse Family (Solving Distractor Varian
 from __future__ import annotations
 
 import copy
+import math
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Optional, Tuple
 
@@ -782,13 +783,13 @@ class AntiCollapseControlledJEPA(nn.Module):
     def update_ema(self, progress: float = 0.5) -> None:
         if not self.use_ema or self.target_encoder is None or self.target_enc_proj is None:
             return
+        from latentlab.infra.jepa_kernels import foreach_ema_update_
+
         # Cosine EMA schedule tau -> 0.999 as in I-JEPA / V-JEPA 2 / BYOL
         base_tau = self.cfg.ema_decay
-        tau = 1.0 - (1.0 - base_tau) * (0.5 * (1.0 + float(torch.cos(torch.tensor(progress * 3.14159265)).item())))
-        for p_o, p_t in zip(self.encoder.parameters(), self.target_encoder.parameters()):
-            p_t.data.mul_(tau).add_(p_o.data, alpha=1.0 - tau)
-        for p_o, p_t in zip(self.enc_proj.parameters(), self.target_enc_proj.parameters()):
-            p_t.data.mul_(tau).add_(p_o.data, alpha=1.0 - tau)
+        tau = 1.0 - (1.0 - base_tau) * (0.5 * (1.0 + math.cos(progress * 3.14159265)))
+        foreach_ema_update_(self.encoder, self.target_encoder, tau)
+        foreach_ema_update_(self.enc_proj, self.target_enc_proj, tau)
 
     def pool(self, z: torch.Tensor) -> torch.Tensor:
         b, _, d = z.shape

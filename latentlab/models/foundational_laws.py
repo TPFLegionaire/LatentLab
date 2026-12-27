@@ -570,11 +570,10 @@ class ObjectSlotJEPA(nn.Module):
 
     @torch.no_grad()
     def update_ema(self) -> None:
-        tau = self.cfg.ema_decay
-        for p_o, p_t in zip(self.backbone.parameters(), self.target_backbone.parameters()):
-            p_t.data.mul_(tau).add_(p_o.data, alpha=1.0 - tau)
-        for p_o, p_t in zip(self.slot_attn.parameters(), self.target_slot_attn.parameters()):
-            p_t.data.mul_(tau).add_(p_o.data, alpha=1.0 - tau)
+        from latentlab.infra.jepa_kernels import foreach_ema_update_
+
+        foreach_ema_update_(self.backbone, self.target_backbone, self.cfg.ema_decay)
+        foreach_ema_update_(self.slot_attn, self.target_slot_attn, self.cfg.ema_decay)
 
     def encode_slots(
         self,
@@ -941,9 +940,9 @@ class DualStreamSpatialKeypointJEPA(nn.Module):
 
     @torch.no_grad()
     def update_ema(self) -> None:
-        tau = self.cfg.ema_decay
-        for po, pt in zip(self.encoder.parameters(), self.target_encoder.parameters()):
-            pt.data.mul_(tau).add_(po.data, alpha=1.0 - tau)
+        from latentlab.infra.jepa_kernels import foreach_ema_update_
+
+        foreach_ema_update_(self.encoder, self.target_encoder, self.cfg.ema_decay)
 
     def encode(self, x: torch.Tensor) -> torch.Tensor:
         return self.encoder(x)

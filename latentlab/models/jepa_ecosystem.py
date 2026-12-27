@@ -159,17 +159,20 @@ class MinimalOpenJEPA(nn.Module):
 
     def compute_loss(self, xb: torch.Tensor, ab: torch.Tensor, reg_weight: float = 0.15) -> Tuple[torch.Tensor, Dict[str, float]]:
         # True no-EMA, no-stop-grad 2-term end-to-end training (LeWM / EB-JEPA specification!)
-        z0 = self.encode(xb[:, 0])
-        z1 = self.encode(xb[:, 1])
-        z2 = self.encode(xb[:, 2])
+        b = xb.shape[0]
+        z_all = self.encode(xb[:, :3].reshape(3 * b, *xb.shape[2:])).view(b, 3, 64, self.latent_dim)
+        z0, z1, z2 = z_all[:, 0], z_all[:, 1], z_all[:, 2]
         z1_p = self.predict_next(z0, ab[:, 0])
         z2_p = self.predict_next(z1_p, ab[:, 1])
         l_pred = F.mse_loss(z1_p.float(), z1.float()) + 0.7 * F.mse_loss(z2_p.float(), z2.float())
+        z01 = torch.cat([z0, z1], dim=0)
         if self.mode == "lewm":
-            l_reg = epps_pulley_sigreg(torch.cat([z0, z1], dim=0))
+            l_reg = epps_pulley_sigreg(z01)
         else:
-            l_reg = vicreg_spatial_loss(torch.cat([z0, z1], dim=0))
+            l_reg = vicreg_spatial_loss(z01)
         tot = l_pred + reg_weight * l_reg
+        if torch.compiler.is_compiling():
+            return tot, {}
         return tot, {"pred": float(l_pred.item()), "reg": float(l_reg.item())}
 
     @torch.no_grad()
@@ -572,9 +575,9 @@ class HazardAwareHJEPA(nn.Module):
 
     @torch.no_grad()
     def update_ema(self) -> None:
-        tau = self.cfg.ema_decay
-        for p_o, p_t in zip(self.encoder.parameters(), self.target_encoder.parameters()):
-            p_t.data.mul_(tau).add_(p_o.data, alpha=1.0 - tau)
+        from latentlab.infra.jepa_kernels import foreach_ema_update_
+
+        foreach_ema_update_(self.encoder, self.target_encoder, self.cfg.ema_decay)
 
     def encode(self, x: torch.Tensor) -> torch.Tensor:
         return self.encoder(x)
@@ -671,13 +674,17 @@ class HazardAwareHJEPA(nn.Module):
         task_grounded: bool = True,
         sigreg_mult: float = 1.0,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
-        z0 = self.encode(xb[:, 0])
-        z1_on = self.encode(xb[:, 1])
+        # Batch online [x0, x1] into 1 encoder call and target [x1, x2, xg (, x_subgoal)] into 1 call
+        z_on_01 = self.encode(torch.cat([xb[:, 0], xb[:, 1]], dim=0))
+        z0, z1_on = z_on_01.chunk(2, dim=0)
         with torch.no_grad():
-            z1_t = self.encode_target(xb[:, 1])
-            z2_t = self.encode_target(xb[:, 2])
-            zg_t = self.encode_target(xg)
-            zsub_t = self.encode_target(x_subgoal) if x_subgoal is not None else z2_t
+            if x_subgoal is not None:
+                z_tgt_all = self.encode_target(torch.cat([xb[:, 1], xb[:, 2], xg, x_subgoal], dim=0))
+                z1_t, z2_t, zg_t, zsub_t = z_tgt_all.chunk(4, dim=0)
+            else:
+                z_tgt_all = self.encode_target(torch.cat([xb[:, 1], xb[:, 2], xg], dim=0))
+                z1_t, z2_t, zg_t = z_tgt_all.chunk(3, dim=0)
+                zsub_t = z2_t
 
         if self.cfg.discrete_jump_gate:
             z1_p, j_logits1 = self._step_tokens_with_jump(z0, ab[:, 0])
@@ -701,8 +708,11 @@ class HazardAwareHJEPA(nn.Module):
             l_jump = z0.new_tensor(0.0)
         l_sig = sigreg_mult * epps_pulley_sigreg(z0)
 
-        p0 = self.pool(z0 if task_grounded else z0.detach())
-        p1 = self.pool(z1_on if task_grounded else z1_t.detach())
+        # Deduplicate pooling calls across readout + HA-CALI heads (saves 2x spatial_proj Conv2d+Linear)
+        p0_raw = self.pool(z0)
+        p1_raw = self.pool(z1_on)
+        p0 = p0_raw if task_grounded else p0_raw.detach()
+        p1 = p1_raw if task_grounded else self.pool(z1_t).detach()
         pg = self.pool(zg_t).detach()
         psub_true = self.pool(zsub_t).detach()
 
@@ -711,8 +721,8 @@ class HazardAwareHJEPA(nn.Module):
         # HA-CALI: Joint Controllability (IDM) + Hazard Value/Reward Subspace!
         l_ha = l_jepa.new_tensor(0.0)
         if ha_cali_weight > 0.0:
-            c0 = self.ha_proj(self.pool(z0))
-            c1 = self.ha_proj(self.pool(z1_on))
+            c0 = self.ha_proj(p0_raw)
+            c1 = self.ha_proj(p1_raw)
             cg = self.ha_proj(pg).detach()
             c1_p = self.ha_proj(self.pool(z1_p))
             l_ha_idm = F.smooth_l1_loss(self.ha_idm(torch.cat([c0, c1, c1 - c0], dim=-1)).float(), ab[:, 0].float())
@@ -721,30 +731,42 @@ class HazardAwareHJEPA(nn.Module):
             l_ha_dyn = F.smooth_l1_loss(c1_p.float(), c1.detach().float())
             l_ha = l_ha_idm + 0.65 * (l_ha_rew + l_ha_val) + 0.6 * l_ha_dyn + 0.05 * epps_pulley_sigreg(c0, n_proj=32)
 
-        em = is_expert if is_expert is not None else torch.ones(z0.shape[0], dtype=torch.bool, device=z0.device)
-        # Hierarchical Subgoal Loss (predict K-step intermediate pooled subgoal on expert trajectories!)
+        # Avoid GPU-CPU sync (`em.any().item()`) when all samples are expert (is_expert is None)
         l_sub = l_jepa.new_tensor(0.0)
-        if self.subgoal_head is not None and bool(em.any().item()):
-            psub_hat = self.predict_subgoal(p0[em], pg[em])
-            l_sub = F.smooth_l1_loss(psub_hat.float(), psub_true[em].float())
-
-        # Low-level policy conditioned on active subgoal (if provided) AND predicted subgoal!
-        if bool(em.any().item()):
-            p_tgt_pol = psub_true[em] if x_subgoal is not None else pg[em]
-            l_pol = F.smooth_l1_loss(self.predict_policy_pooled(p0[em], p_tgt_pol).float(), ab[em, 0].float())
-            if self.cfg.discrete_jump_gate and self.subgoal_head is not None:
-                psub_pred_em = self.predict_subgoal(p0[em], pg[em]).detach()
+        psub_hat_cached: Optional[torch.Tensor] = None
+        if is_expert is None:
+            if self.subgoal_head is not None:
+                psub_hat_cached = self.predict_subgoal(p0, pg)
+                l_sub = F.smooth_l1_loss(psub_hat_cached.float(), psub_true.float())
+            p_tgt_pol = psub_true if x_subgoal is not None else pg
+            l_pol = F.smooth_l1_loss(self.predict_policy_pooled(p0, p_tgt_pol).float(), ab[:, 0].float())
+            if self.cfg.discrete_jump_gate and psub_hat_cached is not None:
                 l_pol = 0.65 * l_pol + 0.35 * F.smooth_l1_loss(
-                    self.predict_policy_pooled(p0[em], psub_pred_em).float(), ab[em, 0].float()
+                    self.predict_policy_pooled(p0, psub_hat_cached.detach()).float(), ab[:, 0].float()
                 )
         else:
-            l_pol = l_jepa.new_tensor(0.0)
+            em = is_expert
+            has_em = bool(em.any().item())
+            if self.subgoal_head is not None and has_em:
+                psub_hat_cached = self.predict_subgoal(p0[em], pg[em])
+                l_sub = F.smooth_l1_loss(psub_hat_cached.float(), psub_true[em].float())
+            if has_em:
+                p_tgt_pol = psub_true[em] if x_subgoal is not None else pg[em]
+                l_pol = F.smooth_l1_loss(self.predict_policy_pooled(p0[em], p_tgt_pol).float(), ab[em, 0].float())
+                if self.cfg.discrete_jump_gate and psub_hat_cached is not None:
+                    l_pol = 0.65 * l_pol + 0.35 * F.smooth_l1_loss(
+                        self.predict_policy_pooled(p0[em], psub_hat_cached.detach()).float(), ab[em, 0].float()
+                    )
+            else:
+                l_pol = l_jepa.new_tensor(0.0)
 
         l_val = F.smooth_l1_loss(self.predict_value_pooled(p0, pg).float(), symlog(vb[:, 0].float()))
         l_rew = F.smooth_l1_loss(self.predict_reward_pooled(p0, ab[:, 0]).float(), symlog(rb[:, 0].float()))
         l_p1_cons = 0.0 * p1.mean()  # keep graph clean if unused
 
         tot = l_jepa + l_jump + 0.10 * l_sig + ha_cali_weight * l_ha + 0.65 * l_sub + 0.65 * l_pol + 0.35 * l_val + 0.25 * l_rew + l_p1_cons
+        if torch.compiler.is_compiling():
+            return tot, {}
         return tot, {
             "jepa": float(l_jepa.item()),
             "ha_cali": float(l_ha.item()),

@@ -16,6 +16,7 @@ from latentbench.scoreboard import (
     TIER_TASK_CATALOG,
     group_subbenchmark_by_track,
     load_official_leaderboard,
+    load_robo_platonic_primary_leaderboard,
     load_subbenchmark_leaderboard,
 )
 from latentlab.models.unified_baselines import PROBE_REGISTRY
@@ -56,23 +57,43 @@ def print_tiers_and_hard_calls() -> None:
 def print_subbenchmark_leaderboard(domain: str, as_json: bool = False) -> None:
     entries = load_subbenchmark_leaderboard(domain)
     grouped = group_subbenchmark_by_track(entries)
+    robo_primary = load_robo_platonic_primary_leaderboard() if domain == "robo" else None
     if as_json:
-        print(
-            json.dumps(
-                {
-                    "domain": domain,
-                    "tracks": {
-                        tid: {
-                            "meta": LEADERBOARD_TRACK_SPECS[tid],
-                            "entries": [e.to_summary_dict() for e in rows],
-                        }
-                        for tid, rows in grouped.items()
-                    },
-                },
-                indent=2,
-            )
-        )
+        payload: dict[str, object] = {
+            "domain": domain,
+            "tracks": {
+                tid: {
+                    "meta": LEADERBOARD_TRACK_SPECS[tid],
+                    "entries": [e.to_summary_dict() for e in rows],
+                }
+                for tid, rows in grouped.items()
+            },
+        }
+        if robo_primary is not None:
+            payload["primary_representation_generalization"] = robo_primary
+        print(json.dumps(payload, indent=2))
         return
+
+    if robo_primary is not None:
+        print("\n================ LATENTBENCH-ROBO PRIMARY: ACTION-FIRST REPRESENTATION & GENERALIZATION (P1-P6 · 3 SEEDS) ================")
+        print("70% Embodied Action Control & Rollout Dynamics + 30% Platonic Geometry (arXiv:2405.07987) · 20 Models")
+        phdr = (
+            f"{'Method / Architecture':36s} | {'Role':19s} | {'Score':>5s} | {'ID%':>5s} {'Gen%':>5s} {'TTC':>6s} | "
+            f"{'R2%':>5s} {'Surp%':>5s} | {'Plat%':>5s} {'Sem%':>5s}"
+        )
+        print(phdr)
+        print("-" * len(phdr))
+        for m in robo_primary.get("leaderboard", []):
+            r2_s = f"{m['rollout_r2_mean']:5.1f}" if m.get("rollout_r2_mean") is not None else "  N/A"
+            surp = f"{m['surprise_auroc_pct']:5.1f}" if m.get("surprise_auroc_pct") is not None else "  N/A"
+            id_v = float(m.get("id_sr", 0.0))
+            plat_v = float(m.get("platonic_sem_vis", m.get("platonic_mknn", 0.0)))
+            print(
+                f"{str(m['display_name'])[:36]:36s} | {str(m['role_label'])[:19]:19s} | "
+                f"{m['primary_score']:5.1f} | {id_v:5.1f} {m['gen_sr']:5.1f} {m['ttc_gain']:+5.1f}% | "
+                f"{r2_s} {surp} | {plat_v:5.1f} {m['sem_probe_pct']:5.1f}"
+            )
+        print("-" * len(phdr))
 
     sp = SUBBENCHMARK_SPECS[domain]
     print(f"\n================ {str(sp['title']).upper()} TRACK-SEPARATED LEADERBOARD ({sp['status']}) ================")

@@ -68,15 +68,16 @@ class SpatioTemporalBlockMasker:
         self.num_target_blocks = num_target_blocks
 
     def sample(self, batch_size: int, device: torch.device) -> BlockMaskBatch:
-        # Shared mask cardinality across the micro-batch enables dense tensor-core GEMMs without padding!
-        mask_2d = torch.zeros(self.grid_h, self.grid_w, dtype=torch.bool, device=device)
+        # Compute 2D block mask on CPU to avoid 3*num_target_blocks GPU-CPU `.item()` syncs per batch!
+        mask_2d = torch.zeros(self.grid_h, self.grid_w, dtype=torch.bool)
         lo, hi = self.target_block_scale
-        for _ in range(self.num_target_blocks):
-            frac = lo + (hi - lo) * float(torch.rand(1, device=device).item())
+        rands = torch.rand(self.num_target_blocks).tolist()
+        for b_i in range(self.num_target_blocks):
+            frac = lo + (hi - lo) * float(rands[b_i])
             bh = max(2, min(self.grid_h - 1, int(round(self.grid_h * math.sqrt(frac)))))
             bw = max(2, min(self.grid_w - 1, int(round(self.grid_w * math.sqrt(frac)))))
-            r0 = int(torch.randint(0, max(1, self.grid_h - bh + 1), (1,), device=device).item())
-            c0 = int(torch.randint(0, max(1, self.grid_w - bw + 1), (1,), device=device).item())
+            r0 = int(torch.randint(0, max(1, self.grid_h - bh + 1), (1,)).item())
+            c0 = int(torch.randint(0, max(1, self.grid_w - bw + 1), (1,)).item())
             mask_2d[r0 : r0 + bh, c0 : c0 + bw] = True
 
         # Tubelet broadcast across T frames (prevents temporal copy-paste shortcut in video JEPA)
@@ -84,15 +85,16 @@ class SpatioTemporalBlockMasker:
         tgt_1d = torch.where(mask_flat)[0]
         ctx_1d = torch.where(~mask_flat)[0]
         if ctx_1d.numel() < 4:
-            ctx_1d = torch.arange(0, self.num_tokens // 2, device=device)
-            tgt_1d = torch.arange(self.num_tokens // 2, self.num_tokens, device=device)
+            ctx_1d = torch.arange(0, self.num_tokens // 2)
+            tgt_1d = torch.arange(self.num_tokens // 2, self.num_tokens)
 
-        ctx_idx = ctx_1d.unsqueeze(0).expand(batch_size, -1).contiguous()
-        tgt_idx = tgt_1d.unsqueeze(0).expand(batch_size, -1).contiguous()
+        vis_ratio = round(float(ctx_1d.numel()) / float(self.num_tokens), 4)
+        ctx_idx = ctx_1d.to(device=device, non_blocking=True).unsqueeze(0).expand(batch_size, -1).contiguous()
+        tgt_idx = tgt_1d.to(device=device, non_blocking=True).unsqueeze(0).expand(batch_size, -1).contiguous()
         return BlockMaskBatch(
             context_idx=ctx_idx,
             target_idx=tgt_idx,
-            visible_ratio=round(float(ctx_1d.numel()) / float(self.num_tokens), 4),
+            visible_ratio=vis_ratio,
         )
 
 
@@ -119,14 +121,23 @@ class AsyncEMATargetUpdater:
     @torch.no_grad()
     def step(self, online: nn.Module, target: nn.Module, step: int, max_steps: int) -> float:
         tau = self.cosine_tau(step, max_steps)
-        if self._stream is not None and next(online.parameters()).is_cuda:
+        cache = getattr(target, "_async_ema_pair_cache", None)
+        if cache is None or cache[0] is not online:
+            p_t = [p.data for p in target.parameters()]
+            p_o = [p.data for p in online.parameters()]
+            cache = (online, p_t, p_o)
+            target._async_ema_pair_cache = cache  # type: ignore[attr-defined]
+        _, p_t, p_o = cache
+        if not p_t:
+            return tau
+        if self._stream is not None and p_t[0].is_cuda:
             cur = torch.cuda.current_stream()
             self._stream.wait_stream(cur)
             with torch.cuda.stream(self._stream):
-                torch._foreach_lerp_(list(target.parameters()), list(online.parameters()), 1.0 - tau)
+                torch._foreach_lerp_(p_t, p_o, 1.0 - tau)
         else:
-            for p_o, p_t in zip(online.parameters(), target.parameters()):
-                p_t.data.mul_(tau).add_(p_o.data, alpha=1.0 - tau)
+            for t_p, o_p in zip(p_t, p_o):
+                t_p.mul_(tau).add_(o_p, alpha=1.0 - tau)
         return tau
 
     def synchronize(self) -> None:
