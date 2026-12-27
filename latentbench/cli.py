@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+from pathlib import Path
+import subprocess
+import sys
 
 from latentlab.cli import print_catalog, print_summary, run_smoke_probe
 from latentbench.scoreboard import (
@@ -161,8 +165,59 @@ def print_leaderboard(as_json: bool = False) -> None:
     print("-" * len(hdr))
 
 
+PLAYABLE_EXAMPLES: list[tuple[str, str, str, list[str]]] = [
+    ("0", "00_fleet512_parallel_anchor.py", "512-World Parallel JEPA + Latent RL (~5s)", ["--quick"]),
+    ("1", "01_compare_when_to_use_jepa.py", "Why JEPA? Classical CV/PD vs JEPA under distractors (~5s)", ["--quick"]),
+    ("2", "02_train_dual_stream_jepa.py", "Dual-Stream Spatial Keypoint JEPA + CollapseGuard (~5s)", ["--quick"]),
+    ("3", "03_sub3ms_cudagraph_planner.py", "Sub-3ms Compiled CUDA-Graph CEM Planner (~5s)", ["--quick"]),
+    ("4", "04_latentbench_leaderboard.py", "3-Tier Leaderboard & 10-LOC Plugin API (~2s CPU)", []),
+    ("5", "05_scale_1b_jepa_3stage_todo.py", "1.08B Action-JEPA 3-Stage Blueprint (~3s CPU)", ["--dry-run"]),
+    ("6", "06_anti_collapse_zoo_playground.py", "16-Method Anti-Collapse Zoo Sandbox (~5s CPU)", []),
+    ("7", "07_jepa_pretrain_rl_moe_infra_todo.py", "Pretrain / Latent-GRPO / Sparse MoE Infra (~3s CPU)", ["--dry-run"]),
+    ("8", "08_robo_track2_playground.py", "LatentBench-Robo Track 2 (P1-P6 + Platonic Metrics, ~2s CPU)", []),
+]
+
+
+def handle_play(selection: str) -> None:
+    repo_root = Path(__file__).resolve().parent.parent
+    examples_dir = repo_root / "examples"
+    norm = selection.strip().lstrip("0") or "0" if selection != "menu" else "menu"
+    if norm == "menu":
+        print("\n================ LATENTLAB QUICK-PLAY SANDBOX (examples/00..08) ================")
+        for idx, fname, desc, extra in PLAYABLE_EXAMPLES:
+            cmd = f"python examples/{fname}" + (f" {' '.join(extra)}" if extra else "")
+            print(f"  [{idx}] {desc}")
+            print(f"      $ {cmd}")
+        print("\nRun any playground directly via: `latentbench --play <0..8>` (e.g. `latentbench --play 8`)")
+        return
+
+    match = next((item for item in PLAYABLE_EXAMPLES if item[0] == norm), None)
+    if match is None:
+        valid = ", ".join(item[0] for item in PLAYABLE_EXAMPLES)
+        raise SystemExit(f"Unknown playground '{selection}'. Choose one of: {valid} (or omit value for menu).")
+    _, fname, desc, extra = match
+    script_path = examples_dir / fname
+    if not script_path.is_file():
+        raise SystemExit(
+            f"Example script not found at {script_path}. Clone the repo (`git clone https://github.com/WayneJin0918/LatentLab.git`) to run local examples."
+        )
+    print(f"[latentbench --play {norm}] Running {fname}: {desc}\n")
+    env = os.environ.copy()
+    existing_pp = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = f"{repo_root}{os.pathsep}{existing_pp}" if existing_pp else str(repo_root)
+    raise SystemExit(subprocess.call([sys.executable, str(script_path), *extra], env=env))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="LatentBench v1.8: 3 Sub-Benchmarks (Robo/CUA/Gaming) & Generalist JEPA Suite")
+    ap.add_argument(
+        "--play",
+        nargs="?",
+        const="menu",
+        default=None,
+        metavar="ID",
+        help="List all 9 quick-play demos (0..8) or run one directly (e.g. `--play 8`)",
+    )
     ap.add_argument("--leaderboard", action="store_true", help="Print the LatentBench leaderboard")
     ap.add_argument(
         "--track",
@@ -177,6 +232,10 @@ def main() -> None:
     ap.add_argument("--summary", action="store_true", help="Print experimental findings summary")
     ap.add_argument("--smoke-all", action="store_true", help="Run fast CPU smoke check across diagnostic probes")
     args = ap.parse_args()
+
+    if args.play is not None:
+        handle_play(args.play)
+        return
 
     if args.smoke_all:
         res = [run_smoke_probe(k) for k in sorted(PROBE_REGISTRY)]

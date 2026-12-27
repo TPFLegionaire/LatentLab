@@ -15,15 +15,14 @@
 </p>
 
 <p>
+  <a href="#30-秒快速游玩">30 秒上手</a> ·
   <a href="#最新动态-news">最新动态</a> ·
   <a href="#latentbench-robo-track-2--primary表征与泛化主榜">Robo Track 2</a> ·
   <a href="#latentbench-robo-track-1-统一-sft-排行榜">Robo Track 1</a> ·
   <a href="docs/SUBMISSION_RULES.md">提交与复核规则</a> ·
   <a href="#核心发现">核心发现</a> ·
   <a href="#防坍缩方案消融">防坍缩消融</a> ·
-  <a href="#扩展基建与开放-todo">扩展基建与 MoE</a> ·
-  <a href="#快速上手">快速上手</a> ·
-  <a href="examples/README.md">单文件示例</a>
+  <a href="examples/README.md">单文件示例 (00–08)</a>
 </p>
 
 <br />
@@ -60,6 +59,24 @@
 </div>
 
 <br />
+
+## 30 秒快速游玩
+
+| 你想做什么 | 推荐入口 |
+| :--- | :--- |
+| **10 秒跑通一个 JEPA 沙盒（CPU 可玩）** | `latentbench --play` · [`examples/README.md`](examples/README.md)（`9` 个百行单文件示例 `00..08`） |
+| **参与 `LatentBench-Robo` 评测与打榜** | [`latentbench-robo/README_ZH.md`](latentbench-robo/README_ZH.md) · [`docs/SUBMISSION_RULES.md`](docs/SUBMISSION_RULES.md) |
+| **阅读核心发现、Infra 优化与交互式博客** | [在线博客](https://waynejin0918.github.io/LatentLab/?lang=zh) · [`docs/RESULTS.md`](docs/RESULTS.md) · [`docs/LatentLab-Infra.md`](docs/LatentLab-Infra.md) |
+| **贡献新模型 / 诊断任务 / 复现实验** | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md) · [`scripts/README.md`](scripts/README.md) |
+
+```bash
+pip install latent-lab-native                    # 或源码安装：git clone ... && pip install -e ".[dev]"
+latentbench --play                               # 列出全部 9 个 <10s 快速游玩沙盒（00..08）
+latentbench --play 8                             # 2 秒 CPU 试玩 Track 2（P1–P6 任务 + 柏拉图指标 + Top-10）
+latentbench --leaderboard --track robo           # 查看 Track 2（主榜）+ Track 1（SFT）排行榜
+```
+
+---
 
 ## 项目概览
 
@@ -259,34 +276,18 @@
 
 ---
 
-## 快速上手
-
-```bash
-# 直接通过 PyPI 安装（包含 `latentlab`、`latentbench` 与 `latentbench` 命令行工具）
-pip install latent-lab-native                  # 如需 3D MuJoCo 与无头 Chromium：pip install "latent-lab-native[sim]"
-
-# 或从源码安装以运行全部示例与参与开发
-git clone https://github.com/WayneJin0918/LatentLab.git
-cd LatentLab && pip install -e ".[dev]"
-
-latentbench --tiers --leaderboard              # 查看三级评测看板、三大子榜与插件接口
-latentbench --leaderboard --track robo         # 查看 LatentBench-Robo 统一 SFT 排行榜（含 LeWAM、DINO-WM、LeWM）
-python examples/00_fleet512_parallel_anchor.py --quick
-python examples/06_anti_collapse_zoo_playground.py
-python examples/07_jepa_pretrain_rl_moe_infra_todo.py --dry-run
-```
-
 ## 目录结构
 
 ```text
 LatentLab/
 ├── index.html                  # 交互式研究 Blog 主页与 10s Hero Demo
-├── latentbench-robo/           # 独立的 LatentBench-Robo 子榜文档与任务明细
-├── latentlab/                  # 核心 JEPA 模型、16 组防坍缩消融、环境与扩展基建
-├── latentbench/                # 三级评测 CLI、排行榜与插件注册 API
-├── examples/                   # 8 个单文件可运行示例（00..07）
-├── benchmarks/                 # 原始 JSON 实验日志（3 Seeds）
-└── docs/                       # 实验报告（RESULTS.md）、路线图（ROADMAP.md）与提交复核规范（SUBMISSION_RULES.md）
+├── examples/                   # 9 个 <10s 单文件可玩示例（00..08；`latentbench --play`）
+├── latentbench-robo/           # LatentBench-Robo Track 2（主榜）与 Track 1（SFT）文档
+├── latentlab/                  # 核心 JEPA 模型、16 组防坍缩消融、环境与融合加速基建
+├── latentbench/                # 三级评测 CLI、排行榜与 10 行代码插件 API
+├── scripts/                    # 分类索引的复现脚本（`repro/`）与图表渲染器（`figures/`）
+├── benchmarks/                 # 不可覆盖的 3-Seed 原始 JSON 实验日志
+└── docs/                       # RESULTS.md、ROADMAP.md、SUBMISSION_RULES.md 与 LatentLab-Infra.md
 ```
 
 ## License

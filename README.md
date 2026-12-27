@@ -15,15 +15,14 @@
 </p>
 
 <p>
+  <a href="#play-in-30-seconds">Play in 30s</a> ·
   <a href="#news">News</a> ·
   <a href="#latentbench-robo-track-2--primary-representation--generalization">Robo Track 2</a> ·
   <a href="#latentbench-robo-track-1-unified-sft-leaderboard">Robo Track 1</a> ·
   <a href="docs/SUBMISSION_RULES.md">Submit &amp; Verify</a> ·
   <a href="#key-findings">Key Findings</a> ·
   <a href="#anti-collapse-zoo">Anti-Collapse Zoo</a> ·
-  <a href="#scaling-infra--open-todos">Scaling &amp; MoE</a> ·
-  <a href="#quickstart">Quickstart</a> ·
-  <a href="examples/README.md">Examples</a>
+  <a href="examples/README.md">Examples (00–08)</a>
 </p>
 
 <br />
@@ -60,6 +59,24 @@
 </div>
 
 <br />
+
+## Play in 30 Seconds
+
+| Goal | Start Here |
+| :--- | :--- |
+| **Play with JEPA in `<10s` (CPU)** | `latentbench --play` · [`examples/README.md`](examples/README.md) (`9` standalone playgrounds `00..08`) |
+| **Benchmark on `LatentBench-Robo` (Track 2 / Track 1)** | [`latentbench-robo/README.md`](latentbench-robo/README.md) · [`docs/SUBMISSION_RULES.md`](docs/SUBMISSION_RULES.md) |
+| **Read Findings, Infra & Interactive Blogs** | [Live Blog](https://waynejin0918.github.io/LatentLab/?lang=en) · [`docs/RESULTS.md`](docs/RESULTS.md) · [`docs/LatentLab-Infra.md`](docs/LatentLab-Infra.md) |
+| **Contribute a Solver / Diagnostic Task** | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md) · [`scripts/README.md`](scripts/README.md) |
+
+```bash
+pip install latent-lab-native                    # Or from source: git clone ... && pip install -e ".[dev]"
+latentbench --play                               # Interactive menu of 9 quick-play demos (00..08)
+latentbench --play 8                             # 2s CPU Track 2 playground (P1-P6 + Platonic metrics)
+latentbench --leaderboard --track robo           # Inspect Track 2 (Primary) + Track 1 (SFT) leaderboards
+```
+
+---
 
 ## Overview
 
@@ -259,34 +276,18 @@ Runnable PyTorch reference modules under [`latentlab/infra/`](latentlab/infra/) 
 
 ---
 
-## Quickstart
-
-```bash
-# Install from PyPI (provides `latentlab`, `latentbench`, and the `latentbench` CLI)
-pip install latent-lab-native                  # Add `latent-lab-native[sim]` for 3D MuJoCo & Headless Chromium
-
-# Or install from source for examples & development
-git clone https://github.com/WayneJin0918/LatentLab.git
-cd LatentLab && pip install -e ".[dev]"
-
-latentbench --tiers --leaderboard              # Inspect 3-tier benchmark, 3 sub-benchmarks & plugin API
-latentbench --leaderboard --track robo         # Inspect LatentBench-Robo Unified SFT Leaderboard (incl. LeWAM & DINO-WM)
-python examples/00_fleet512_parallel_anchor.py --quick
-python examples/06_anti_collapse_zoo_playground.py
-python examples/07_jepa_pretrain_rl_moe_infra_todo.py --dry-run
-```
-
 ## Project Layout
 
 ```text
 LatentLab/
 ├── index.html                  # Interactive research blog & 10s hero demo
-├── latentbench-robo/           # Dedicated LatentBench-Robo sub-benchmark docs & task breakdown
-├── latentlab/                  # Core JEPA models, anti-collapse zoo, envs & scaling infra
-├── latentbench/                # 3-tier benchmark CLI, scoreboard & plug-in API
-├── examples/                   # 8 single-file runnable demos (00..07)
-├── benchmarks/                 # Raw JSON experiment logs (3 seeds)
-└── docs/                       # Results (RESULTS.md), roadmap (ROADMAP.md) & submission rules (SUBMISSION_RULES.md)
+├── examples/                   # 9 single-file <10s playgrounds (00..08; `latentbench --play`)
+├── latentbench-robo/           # LatentBench-Robo Track 2 (Primary) & Track 1 (SFT) docs
+├── latentlab/                  # Core JEPA models, 16-method anti-collapse zoo, envs & fused infra
+├── latentbench/                # 3-tier benchmark CLI, scoreboard & 10-LOC plugin API
+├── scripts/                    # Categorized benchmark runners (`repro/`) & figure renderers (`figures/`)
+├── benchmarks/                 # Archived 3-seed raw JSON logs (immutable ledger)
+└── docs/                       # RESULTS.md, ROADMAP.md, SUBMISSION_RULES.md & LatentLab-Infra.md
 ```
 
 ## License
