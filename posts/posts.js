@@ -57,14 +57,14 @@ window.LATENTLAB_POSTS = [
     titleZh: "Explore RL in Latent Space：在潜空间里做强化学习，到底卡在哪、又该怎么用",
     titleEn: "Explore RL in Latent Space",
     summaryZh:
-      "基于 LeT（Large Embedding Transformer）与 LatentLab，跨问答、视觉、COCO、7B 文生图、世界模型和 3D 机器人跑完 50+ 组实测：拆透流形内探索、两阶段脉冲秩与假思考排查、并行搜索在 N=32 的 Goodhart 拐点，以及下一步细粒度实验规划。",
+      "基于 LeT（Large Embedding Transformer）与 LatentLab，跨问答、视觉、COCO、7B 文生图、世界模型和 3D 机器人跑完 60+ 组实测：从 0.16B 到 7B 拆透流形内探索、因果相变与双稳态、假思考排查，以及并行搜索的 Goodhart 边界。",
     summaryEn:
-      "Built on LeT (Large Embedding Transformer) and LatentLab across 50+ runs in QA, vision, COCO, 7B text-to-image, world models, and 3D robotics: unpacking on-manifold exploration, mechanistic probes, N=32 self-verifier Goodharting, and Wave 3 experiments.",
+      "Built on LeT (Large Embedding Transformer) and LatentLab across 60+ runs in QA, vision, COCO, 7B text-to-image, world models, and 3D robotics: covering on-manifold exploration, 0.16B–7B phase transitions, KL bistability, causal checks, and self-verifier Goodhart bounds.",
     cover: {
       type: "image",
       src: "assets/rl_blog/cover_explore_rl.jpg",
-      badgeZh: "交互式长文 · 基于 LeT & LatentLab · 50+ 组跨模态实测",
-      badgeEn: "Interactive Essay · Built on LeT & LatentLab · 50+ Runs"
+      badgeZh: "交互式专栏 · 基于 LeT & LatentLab · 60+ 组跨模态实测",
+      badgeEn: "Interactive Essay · Built on LeT & LatentLab · 60+ Runs"
     },
     kpis: [
       {

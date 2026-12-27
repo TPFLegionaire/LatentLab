@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Explore RL in Latent Space | LatentLab Research Blog</title>
-  <meta name="description" content="What happens when reinforcement learning moves from discrete text tokens into continuous latent space — across QA, vision, text-to-image, world models, and 3D robotics." />
+  <meta name="description" content="What happens when reinforcement learning moves from discrete text tokens into continuous latent space across QA, vision, COCO captioning, 7B text-to-image, world models, and 3D robotics." />
   <meta name="theme-color" content="#FFFFFF" />
   <link rel="icon" type="image/png" href="../assets/icon_latentlab.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1083,10 +1083,10 @@
         <h1 data-en>Explore RL in Latent Space</h1>
 
         <p class="ar-standfirst" data-zh>
-          跨问答、视觉推理、COCO 看图、文生图、世界模型和 3D 机器人跑完 50 多组对照实验后，把「为什么去潜空间、直接跑为什么会崩、怎么验证模型没在装思考、算力到底该怎么扩」四个问题讲透。
+          跨问答、视觉推理、COCO 看图、文生图、世界模型和 3D 机器人跑完 60 多组对照实验后，想借这篇专栏把四个最实在的问题聊透：为什么要去潜空间、直接跑 GRPO 为什么会崩、怎么抓出“假思考”，以及潜空间算力到底该怎么扩。
         </p>
         <p class="ar-standfirst" data-en>
-          Across 50+ controlled runs in QA, vision, text-to-image, world models, and 3D robotics, we unpack why continuous latent RL silently breaks, how to verify genuine reasoning, and how it actually scales.
+          After running over 60 controlled experiments across QA, vision, COCO captioning, 7B text-to-image, world models, and 3D robotics, we look closely at four practical questions: why move RL into latent space, why naive continuous GRPO breaks, how to tell real reasoning from shortcuts, and how latent compute actually scales.
         </p>
 
         <div class="ar-authors">
@@ -1196,27 +1196,27 @@
           </div>
 
           <figcaption>
-            <span data-zh>先用一张动图交代全文主线：离散文字 CoT 胜在精确，但通道窄、推理慢（417 ms）；把思考搬进连续潜空间后，留在流形内跑 4 步就能提速 3 倍，但真正能持续涨分的不是把隐步骤拉得越来越长，而是横向做「并行多路 + 模型自己打分」。可点击底部节点切换，或切到「实拍效果」直接看原图。</span>
-            <span data-en>The whole post in one glance: token CoT acts like a narrow digital register (417 ms), while continuous latents shine at short on-manifold depth (K=4, 3× faster) and scale best by going wide with self-scored parallel search (N=8).</span>
+            <span data-zh>先用一张动图把全文主线交代清楚。离散文字 CoT 胜在精确，但通道太窄，推理也慢（417 ms）。把思考搬进连续潜空间后，留在流形内跑 4 步就能提速 3 倍；不过真正能持续涨分的并不是把隐步骤越拉越长，而是横向铺开「并行多路 + 模型自己打分」。点底部节点可以切换阶段，也可以切到「实拍效果」直接看原图。</span>
+            <span data-en>The post in one graphic. Discrete token CoT is exact, but narrow and slow (417 ms). Continuous latents work best at short on-manifold depth (K=4, 3× faster), and scale far more reliably by going wide with self-scored parallel search (N=8).</span>
           </figcaption>
         </figure>
 
         <!-- Section 1: Background & Historical Lineage -->
         <section id="intro">
           <blockquote class="callout-note" data-zh>
-            <strong>写在前面：</strong>做完上一篇 JEPA 实验后，我基于开源的统一嵌入大模型 <a href="https://sihanxu.me/large-embedding-transformer/" target="_blank" rel="noopener"><strong>LeT（Large Embedding Transformer，Sihan Xu 等）</strong></a> 和 LatentLab，顺手测了一个最近大家讨论很多的问题——既然 GRPO 在文字思维链上这么好用，直接搬进连续潜空间里做强化学习，是不是换个采样头就能跑通？实际动手才发现远不是这么回事：第一版跑起来 <code>Pass@8</code> 在涨，贪心准确率却一直趴在 <code>4%</code>；后来好不容易把 3D 场景计数训到全场第一，一做置零检查又发现模型根本没在用隐向量。这篇专栏按实验推进顺序，把踩过的坑、从 <code>0.16B</code> 到 <code>7B</code> 的细粒度机制探针、零成本验证方法与完整实证整理出来。
+            <strong>写在前面：</strong>做完上一篇 JEPA 评测之后，我借着开源的统一嵌入大模型 <a href="https://sihanxu.me/large-embedding-transformer/" target="_blank" rel="noopener"><strong>LeT（Large Embedding Transformer，Sihan Xu 等）</strong></a> 和 LatentLab，顺手去验证了一个最近社区里讨论很多的问题：既然 GRPO 在文字思维链上这么好用，直接搬进连续潜空间里做强化学习，是不是换个采样头就能跑通？真正动手才发现远没那么简单。第一版跑起来时，<code>Pass@8</code> 一路在涨，贪心准确率却一直趴在 <code>4%</code>；后来好不容易把 3D 场景计数训到了全场第一，一做置零检查又发现模型压根没在用隐向量。这篇专栏就按当时踩坑和排查的顺序，把整套实验过程、从 <code>0.16B</code> 到 <code>7B</code> 的细粒度探针，以及零成本的排查方法完整记录下来。
           </blockquote>
           <blockquote class="callout-note" data-en>
-            <strong>Motivation:</strong> Right after Post #01, building directly on <a href="https://sihanxu.me/large-embedding-transformer/" target="_blank" rel="noopener"><strong>LeT (Large Embedding Transformer, Sihan Xu et al., 2026)</strong></a> and LatentLab, we tested a simple question: GRPO scales reasoning remarkably well on discrete tokens—what happens if we move it straight into continuous latent space? Our first prototype stalled at <code>4%</code> greedy accuracy while <code>Pass@8</code> looked healthy; later, our #1 3D counting model turned out to be ignoring its latents completely. This post unpacks what broke, fine-grained mechanistic probes across <code>0.16B→7B</code>, and zero-cost causal checks.
+            <strong>Why we ran this:</strong> Right after Post #01, we built on <a href="https://sihanxu.me/large-embedding-transformer/" target="_blank" rel="noopener"><strong>LeT (Large Embedding Transformer, Sihan Xu et al., 2026)</strong></a> and LatentLab to test a tempting idea: GRPO works remarkably well on discrete tokens, so what happens if we move it straight into continuous latent space? Things broke in surprising ways. Our first prototype stalled at <code>4%</code> greedy accuracy even while <code>Pass@8</code> looked healthy. Later, our top-scoring 3D counting model turned out to be ignoring its latent steps completely. Below is the full walk-through of what went wrong, what fixed it, and what our fine-grained probes across <code>0.16B</code> to <code>7B</code> revealed.
           </blockquote>
 
-          <h2><span data-zh>1. 背景：为什么大家开始关注「潜空间 RL」</span><span data-en>1. Background: Two RL Threads Meeting in Latent Space</span></h2>
+          <h2><span data-zh>1. 背景：为什么大家开始关注「潜空间 RL」</span><span data-en>1. Background: Why Latent-Space RL?</span></h2>
 
           <p data-zh>
-            现在聊「潜空间强化学习（Latent RL）」，其实有两条原本各自发展的技术线，这两年正好交汇到了一起：一条是从控制和世界模型长出来的，另一条是从大模型推理和生成模型延伸过来的。
+            现在聊「潜空间强化学习（Latent RL）」，其实背后是两条原本各自跑了很多年的技术线，这两年刚好汇到了一起：一条从控制和世界模型长出来，另一条从大模型推理和生成模型延伸过来。
           </p>
           <p data-en>
-            Latent-space RL sits at the intersection of two lines of work that ran in parallel for decades and only recently converged—<strong>model-based control</strong> and <strong>LLM / generative RL</strong>:
+            Interest in latent-space RL comes from two research threads that ran in parallel for years and have recently converged: <strong>model-based control</strong> and <strong>LLM / generative RL</strong>.
           </p>
 
           <div class="rl-timeline">
@@ -1226,8 +1226,8 @@
                 <span class="tl-tag">Dyna</span>
                 <span style="font-size:12.5px;color:#64748B;">Richard Sutton</span>
               </div>
-              <p data-zh>最早把「真实环境交互」和「模型内部想象推演」塞进同一个 RL 循环，也留下了一个三十年绕不开的老问题：<strong>只要世界模型有一点不准，策略就会专门钻误差漏洞刷假高分</strong>。</p>
-              <p data-en>Unified real experience with imagined rollouts inside a learned model—introducing the enduring risk that <strong>policies exploit model errors</strong>.</p>
+              <p data-zh>最早把「真实环境交互」和「模型内部想象推演」放进同一个 RL 循环，也留下了一个三十年绕不开的老问题：<strong>只要世界模型有一点不准，策略就会专门钻误差漏洞刷假高分</strong>。</p>
+              <p data-en>Brought real experience and imagined rollouts into one RL loop, along with a classic failure mode: <strong>policies eagerly exploit any inaccuracy in the learned model</strong>.</p>
             </div>
             <div class="tl-item">
               <div class="tl-head">
@@ -1237,7 +1237,7 @@
                 <span class="tl-tag">TD-MPC2</span>
               </div>
               <p data-zh>把控制 RL 从像素搬进紧凑的潜空间里：不用逐帧还原画面，直接在隐状态里规划和更新策略，样本效率很高，但一直局限在低维控制任务上。</p>
-              <p data-en>Moved control RL from raw pixels into compact latent dynamics for sample-efficient planning, mostly in low-D control.</p>
+              <p data-en>Shifted control RL out of raw pixels into compact latent dynamics for strong sample efficiency, though largely within low-dimensional control.</p>
             </div>
             <div class="tl-item">
               <div class="tl-head">
@@ -1246,8 +1246,8 @@
                 <span class="tl-tag">GRPO / DAPO</span>
                 <span class="tl-tag">Coconut / CODI</span>
               </div>
-              <p data-zh>大模型这边靠可验证奖励 + GRPO 在离散文字上跑出了强推理；同期 Coconut、CODI 开始尝试用连续隐向量替代文字草稿，但主要靠监督蒸馏，对高维 RL 怎么训稳、隐向量到底有没有真起作用，还缺少系统实测。</p>
-              <p data-en>GRPO scaled discrete token reasoning dramatically, while Coconut and CODI explored continuous thoughts via distillation—leaving RL dynamics and causal verification open.</p>
+              <p data-zh>大模型这边靠可验证奖励和 GRPO 在离散文字上跑出了强推理；同期 Coconut、CODI 开始尝试用连续隐向量替代文字草稿，不过主要依赖监督蒸馏。高维潜空间里直接做 RL 怎么训稳、隐向量到底有没有真起作用，一直缺少系统实测。</p>
+              <p data-en>GRPO scaled discrete token reasoning dramatically, while Coconut and CODI explored continuous thoughts through supervised distillation. That left open how pure RL behaves in high-dimensional latent space and whether those latents actually do causal work.</p>
             </div>
             <div class="tl-item is-now">
               <div class="tl-head">
@@ -1256,8 +1256,8 @@
                 <span class="tl-tag" style="background:#E8F0FE;border-color:#BFDBFE;color:#174EA6;">LatentLab</span>
                 <span style="font-size:12.5px;color:#174EA6;font-weight:600;"><span data-zh>本文实测</span><span data-en>This Post</span></span>
               </div>
-              <p data-zh>依托 <strong>LeT-1.4B / 7B（文本、COCO、文生图统一嵌入空间）</strong> 与 <strong>LatentLab（世界模型与 3D 机器人）</strong>，在统一实验框架下系统剖析流形内探索、细粒度黑盒机制、并行搜索与在线校准。</p>
-              <p data-en>Builds on <strong>LeT-1.4B / 7B</strong> (unified embedding space for QA, COCO, and T2I) and <strong>LatentLab</strong> (world models &amp; 3D robotics) to probe on-manifold exploration, mechanistic dynamics, parallel search, and grounding.</p>
+              <p data-zh>依托 <strong>LeT-0.16B 到 7B（文本、COCO、文生图统一嵌入空间）</strong> 与 <strong>LatentLab（世界模型与 3D 机器人）</strong>，在统一实验框架下把流形内探索、细粒度黑盒机制、并行搜索与在线校准完整测了一遍。</p>
+              <p data-en>Uses <strong>LeT-0.16B through 7B</strong> (one embedding space for QA, COCO, and T2I) alongside <strong>LatentLab</strong> (world models and 3D robotics) to study on-manifold exploration, mechanistic probes, parallel search, and grounding under one roof.</p>
             </div>
           </div>
         </section>
@@ -1267,19 +1267,19 @@
           <h2><span data-zh>2. 先说前提：为什么不能一直靠文字思维链？</span><span data-en>2. Why Leave Token Space at All?</span></h2>
 
           <p data-zh>
-            先讲一句公道话：离散文字（Token CoT）并不是过时了。它像一块<strong>无损的数字寄存器</strong>，做多步算术进位、写代码时非常稳，不会因为多想几步就走样。但它有两个绕不过去的硬伤——<strong>信息通道太窄，而且太慢</strong>。
+            这里先说句公道话：离散文字（Token CoT）并没有过时。它更像一块<strong>无损的数字寄存器</strong>，做多步算术进位、写代码时非常稳，不会因为多想几步就走样。但它有两个绕不过去的硬伤：<strong>信息通道太窄，而且太慢</strong>。
           </p>
           <p data-en>
-            Discrete tokens act like a <strong>noiseless digital register</strong>—ideal for arithmetic and code—but they are narrow and slow. On 2D visual reasoning, forcing a model to write 24 scratchpad tokens before answering actually <em>dropped</em> accuracy from <strong><code>47.3%</code> (direct) to <code>32.1%</code></strong>: squeezing dense visual layout into a few words destroys the geometry it needs.
+            Discrete text tokens are still hard to beat for exact arithmetic and code. They behave like a <strong>noiseless digital register</strong> that preserves symbols over long chains. Their drawbacks are just as clear: they have low bandwidth, and generating them one by one is slow. On 2D visual reasoning, forcing a model to write 24 scratchpad tokens before answering actually <em>dropped</em> accuracy from <strong><code>47.3%</code> (direct) to <code>32.1%</code></strong>, because compressing a dense layout into a handful of words throws away the geometry it needs.
           </p>
           <p data-zh>
-            我们在 2D 视觉推理上撞见了一个很直观的反例：让视觉模型先写 24 个文字草稿再作答，准确率居然从直接回答的 <strong><code>47.3%</code> 掉到了 <code>32.1%</code></strong>。原因其实很好理解——把一张稠密的空间图像硬压成寥寥几个词，几何关系在开口之前就已经丢了一大半。
+            我们在 2D 视觉推理上撞见了一个特别直观的反例：让视觉模型先写 24 个文字草稿再作答，准确率居然从直接回答的 <strong><code>47.3%</code> 掉到了 <code>32.1%</code></strong>。原因其实很简单，把一张稠密的空间图像硬压成寥寥几个词，几何关系在开口之前就已经丢了一大半。
           </p>
           <p data-zh>
-            把四类代表性任务放在一起看（图 1），各自的主场非常清楚：<strong>纯算术还是文字 CoT 的天下（<code>64.3% vs 27.0%</code>）；但一旦进入稠密视觉、真实照片理解或对延迟敏感的通用问答，连续潜空间立刻反过来占优</strong>。在 7B 通用问答上，4 步隐思考比 24-token CoT 的 OOD 准确率高 <code>+3.2%</code>，单题耗时直接快了 <strong><code>3.05×</code></strong>（<code>137 ms</code> vs <code>417 ms</code>）。
+            把四类代表性任务摆在一起看（图 1），各自的舒适区非常分明：<strong>精确算术还是文字 CoT 的主场（<code>64.3% vs 27.0%</code>）；可一旦进入稠密视觉、真实照片理解或对延迟敏感的通用问答，连续潜空间就会反过来占优</strong>。在 7B 通用问答上，4 步隐思考比 24-token CoT 的 OOD 准确率高 <code>+3.2%</code>，单题耗时还快了 <strong><code>3.05×</code></strong>（<code>137 ms</code> vs <code>417 ms</code>）。
           </p>
           <p data-en>
-            Comparing four task families side by side (Figure 1) draws a crisp boundary: <strong>exact math stays with tokens, while dense vision, real COCO photos, and 7B general QA flip to continuous latents</strong>—beating 24-token CoT by <code>+3.2%</code> OOD while running <strong><code>3.05×</code> faster</strong> (<code>137 ms</code> vs <code>417 ms</code>).
+            Putting four task families side by side (Figure 1) makes the split clear. <strong>Exact math belongs to tokens, while dense vision, real COCO photos, and latency-sensitive 7B QA favor continuous latents.</strong> At 7B, four latent steps beat 24-token CoT by <code>+3.2%</code> OOD while running <strong><code>3.05×</code> faster</strong> (<code>137 ms</code> vs. <code>417 ms</code>).
           </p>
 
           <!-- Interactive Widget 1: Live 7B Latency Race (Exact Twin of Post #01) -->
@@ -1331,27 +1331,27 @@
               <span>1.4B &amp; 7B unified embedding models · Math, 2D Vision, COCO, General QA</span>
             </div>
             <figcaption>
-              <span data-zh>Figure 1. 精确算术仍由离散 Token CoT 领先（64.3% vs 27.0%）；进入 2D 视觉 OOD、COCO 图像描述与 7B 通用问答后，流形内潜空间 RL 全面反超，且 7B 推理快 <strong>3.05×</strong>。</span>
-              <span data-en>Figure 1. Token CoT leads on exact math (64.3% vs 27.0%), while on-manifold latent RL wins across 2D visual OOD, COCO captioning, and 7B general QA—running <strong>3.05× faster</strong> at 7B.</span>
+              <span data-zh>Figure 1. 精确算术仍由离散 Token CoT 领先（64.3% vs 27.0%）；进入 2D 视觉 OOD、COCO 图像描述与 7B 通用问答后，流形内潜空间 RL 全面反超，7B 推理速度也快了 <strong>3.05×</strong>。</span>
+              <span data-en>Figure 1. Token CoT leads on exact math (64.3% vs. 27.0%), while on-manifold latent RL wins across 2D visual OOD, COCO captioning, and 7B general QA, running <strong>3.05× faster</strong> at 7B.</span>
             </figcaption>
           </figure>
         </section>
 
         <!-- Section 3: Why Naive Continuous GRPO Failed & Three Fixes -->
         <section id="three-fixes">
-          <h2><span data-zh>3. 实测踩坑：为什么直接跑 GRPO 会崩，以及三个关键修法</span><span data-en>3. Why Naive Continuous GRPO Broke—and Three Fixes</span></h2>
+          <h2><span data-zh>3. 实测踩坑：为什么直接跑 GRPO 会崩，以及三个关键修法</span><span data-en>3. Why Naive Continuous GRPO Breaks, and Three Fixes</span></h2>
 
           <p data-zh>
-            图 1 里好看的蓝色柱子，并不是直接把离散采样换成高斯噪声就能跑出来的。我们最开始在隐状态上直接加高斯噪声跑 GRPO，训练曲线看着一切正常，可贪心准确率就是卡在个位数不动。把整条链路一项项拆开消融，才发现以前用词表做 RL 时，有三个大坑一直是被词表免费兜住的：
+            图 1 里那些好看的蓝色柱子，并不是把离散采样简单换成高斯噪声就能跑出来的。我们最开始在隐状态上直接加高斯噪声跑 GRPO，训练曲线表面看着一切正常，可贪心准确率就是趴在个位数不动。把整条链路一项项拆开做消融，才反应过来：以前在词表上做 RL，其实有三个大坑一直是被词表免费兜住的。
           </p>
           <p data-en>
-            Those blue bars did not come for free. Adding isotropic Gaussian noise to hidden states and running GRPO stalled in single-digit greedy accuracy. Taking the pipeline apart exposed three things a discrete vocabulary used to guarantee for free:
+            Those blue bars did not come for free. When we first added isotropic Gaussian noise to hidden states and ran GRPO, training looked smooth on paper while greedy accuracy stayed in the single digits. Taking the pipeline apart showed three things a discrete vocabulary used to handle for us automatically:
           </p>
 
           <ul class="prose-list">
-            <li><span data-zh><strong>第一，高维高斯噪声几乎全落在预训练分布之外。</strong>2048 维空间里，预训练嵌入只占极薄的一层，直接加高斯噪声就像往句子里硬塞乱码——模型用不了多久就学会把这些隐步骤直接忽略掉。改成在预训练码本的 Top-32 凸组合（<code>vMF simplex</code>）里做连续采样后，每一步都严格留在流形内，既不用调噪声方差 σ，分数也直接冲到第一（<code>44.2% Val / 24.0% OOD</code>）。</span><span data-en><strong>(1) Stay on the pretrained manifold.</strong> High-D Gaussian noise lands off-manifold like gibberish, teaching the model to ignore latent steps. Sampling convex mixtures of top-32 codebook anchors (<code>vMF simplex</code>) stays 100% on-manifold with zero σ tuning—jumping to #1 (<code>44.2% Val / 24.0% OOD</code>).</span></li>
-            <li><span data-zh><strong>第二，高维梯度缩水和 KL 尺度的双面坑。</strong>在几千到几十万维里按维求均方误差，会把隐策略梯度直接缩小 <code>24×–2000×</code>，必须按有效自由度重新放大。KL 同样不好伺候：完全去掉 KL，<code>Pass@8</code> 很快坍塌到 <code>29.4%</code>；但反过来把精确方差 KL 锚死在过高的初始 σ 上，策略又会被直接锁死（跌至 <code>22.3%</code>）。</span><span data-en><strong>(2) Scale high-D gradients and KL carefully.</strong> Averaging MSE across 2k–262k dims shrinks latent gradients <code>24×–2000×</code> unless scaled by effective DoF. Dropping KL collapses <code>Pass@8</code> to <code>29.4%</code>, while pinning variance KL to an uncalibrated high init σ freezes learning (<code>22.3%</code>).</span></li>
-            <li><span data-zh><strong>第三，隐思考和回答头必须一起更新。</strong>前面生成隐状态、后面解码出答案，本质上是一对互相配合的搭档：只训隐状态、冻住回答头时，<code>Pass@8</code> 已经高达 <code>74.2%</code>，但回答头读不懂新的隐表示，<code>Pass@1</code> 卡死在 <code>23.3%</code>；两端联合更新，分数才真正打开。</span><span data-en><strong>(3) Update latents and readout together.</strong> They form an internal encoder–decoder channel: updating only latents leaves a <code>74.2%</code> <code>Pass@8</code> ceiling stranded at <code>23.3%</code> <code>Pass@1</code> because the readout cannot decode them.</span></li>
+            <li><span data-zh><strong>第一，高维高斯噪声几乎全落在预训练分布之外。</strong>在 2048 维空间里，预训练嵌入其实只占极薄的一层，直接加高斯噪声就像往句子里硬塞乱码，模型很快就会学会把这些隐步骤整段无视掉。后来我们改成在预训练码本的 Top-32 凸组合（<code>vMF simplex</code>）里做连续采样，每一步都严格留在流形内，既省去了调噪声方差 σ 的麻烦，分数也直接冲到第一（<code>44.2% Val / 24.0% OOD</code>）。</span><span data-en><strong>1. Stay on the pretrained manifold.</strong> In high dimensions, isotropic Gaussian noise lands off-manifold like gibberish, and the model quickly learns to ignore those steps. Sampling convex mixtures over the top-32 codebook anchors (<code>vMF simplex</code>) keeps every step on-manifold with zero σ tuning and jumps to #1 (<code>44.2% Val / 24.0% OOD</code>).</span></li>
+            <li><span data-zh><strong>第二，高维梯度缩水和 KL 尺度的双面坑。</strong>在几千到几十万维里按维求均方误差，会把隐策略梯度直接缩小 <code>24×–2000×</code>，必须按有效自由度重新放大。KL 同样不好伺候：彻底去掉 KL，<code>Pass@8</code> 很快坍塌到 <code>29.4%</code>；反过来如果把精确方差 KL 锚死在过高的初始 σ 上，策略又会被钉死在原地（跌到 <code>22.3%</code>）。</span><span data-en><strong>2. Scale high-dimensional gradients and KL carefully.</strong> Averaging MSE across 2k to 262k dimensions shrinks latent gradients by <code>24×–2000×</code> unless rescaled by effective degrees of freedom. Dropping KL altogether collapses <code>Pass@8</code> to <code>29.4%</code>, while pinning exact variance KL to an uncalibrated high initial σ freezes learning at <code>22.3%</code>.</span></li>
+            <li><span data-zh><strong>第三，隐思考和回答头必须一起更新。</strong>前面生成隐状态、后面解码出答案，本质上是一对互相配合的搭档。如果只训隐状态、冻住回答头，<code>Pass@8</code> 虽然能冲到 <code>74.2%</code>，但回答头读不懂新的隐表示，<code>Pass@1</code> 会卡死在 <code>23.3%</code>。只有两端联合更新，准确率才真正打开。</span><span data-en><strong>3. Update latents and readout together.</strong> Generating latent thoughts and decoding answers form a coupled internal channel. Training only the latents leaves a <code>74.2%</code> <code>Pass@8</code> ceiling stuck at <code>23.3%</code> <code>Pass@1</code> because the readout head cannot decode the shifted representations.</span></li>
           </ul>
 
           <!-- Interactive Widget 2: Animated Latent Manifold Explorer (Exact Twin of Post #01 Collapse Lab) -->
@@ -1409,30 +1409,30 @@
 
         <!-- Section 4: Catching Fake Latents (Unified Interactive Figure 3!) -->
         <section id="causal-check">
-          <h2><span data-zh>4. 隐向量是黑盒，怎么确认模型没在「假思考」？</span><span data-en>4. The Skeptic's Check: Catching Fake Latents for Free</span></h2>
+          <h2><span data-zh>4. 隐向量是黑盒，怎么确认模型没在「假思考」？</span><span data-en>4. How Do We Know the Latents Aren't Fake?</span></h2>
 
           <p data-zh>
-            做到这里，验证集已经拿到第一，但一个比「训不起来」更让人心里没底的问题冒了出来：文字 CoT 错了你一眼能看穿，隐向量却全是浮点数——怎么证明模型真的在用这些步骤思考，而不是装样子？
+            做到这一步，验证集已经拿了第一，但一个比「训不起来」更让人心里没底的问题冒了出来：文字 CoT 写错了你一眼能看穿，隐向量却全是一串浮点数。怎么证明模型真的在用这些步骤思考，而不是装个样子？
           </p>
           <p data-zh>
-            排查方法其实非常朴素，而且完全不用重训：拿同一个训好的模型，推理时把隐向量直接<strong>跳过（<code>K=0</code>）</strong>、<strong>置零（<code>Zero</code>）</strong>或者换成<strong>随机向量（<code>Rand</code>）</strong>。如果隐向量真的承载了中间推理，分数一定会掉；要是纹丝不动，那它就是摆设。
+            排查思路其实很朴素，而且完全不用重训：拿同一个训好的模型，推理时把隐向量直接<strong>跳过（<code>K=0</code>）</strong>、<strong>置零（<code>Zero</code>）</strong>，或者换成<strong>随机向量（<code>Rand</code>）</strong>。如果隐向量真的承担了中间推理，分数一定会明显往下掉；要是纹丝不动，那就说明它只是个摆设。
           </p>
           <p data-en>
-            Topping the leaderboard does not prove latent vectors are doing real work. Because vectors are unreadable, we run a zero-retraining check on the same checkpoint: <strong>skip latents (<code>K=0</code>)</strong>, <strong>zero them out</strong>, or swap in <strong>random vectors</strong>. Genuine reasoning must drop; fake reasoning stays flat.
+            Topping a leaderboard does not prove latent steps are doing real work. Since continuous vectors are opaque, we run a zero-retraining check on the trained checkpoint: <strong>skip the latents (<code>K=0</code>)</strong>, <strong>zero them out</strong>, or swap in <strong>random vectors</strong>. Genuine latent compute has to drop; fake compute stays flat.
           </p>
 
           <div class="callout-note warn">
             <strong data-zh>一次让我们自己冒冷汗的自查（3D CLEVR）：</strong>
             <strong data-en>A sobering self-catch (3D CLEVR): </strong>
-            <span data-zh>我们的隐空间模型在 3D 场景计数上拿了全场第一（<code>31.7%</code>），如果不做替换检查，几乎可以直接宣布有效了。结果换成随机向量一跑，分数居然一模一样（<code>31.0% == 31.0%</code>）；把视觉注意力图拉出来看，第 2 步之后注意力全飘到了图像四周的灰色留白上——模型只是把隐向量当成了多余的「注意力槽」（attention sink）。</span>
-            <span data-en>Our latent model ranked #1 on 3D CLEVR (<code>31.7%</code>), yet replacing all latent steps with random vectors gave the exact same score (<code>31.0% == 31.0%</code>). Attention maps showed steps 3–8 parked on the empty gray border—pure attention sinks.</span>
+            <span data-zh>我们的隐空间模型在 3D 场景计数上拿了全场第一（<code>31.7%</code>），要是不做替换检查，几乎可以直接宣布有效了。结果换成随机向量一跑，分数居然一模一样（<code>31.0% == 31.0%</code>）。把视觉注意力图拉出来一看才明白：第 2 步之后，注意力全飘到了图像四周的灰色留白上，模型只是把隐向量当成了多余的「注意力槽」（attention sink）。</span>
+            <span data-en>Our latent model ranked #1 on 3D CLEVR (<code>31.7%</code>), yet replacing all latent steps with random vectors gave the exact same score (<code>31.0% == 31.0%</code>). Pulling up the attention maps explained why: after step 2, attention drifted onto the empty gray border, turning the latent steps into pure attention sinks.</span>
           </div>
 
           <p data-zh>
-            好消息是，同一套检查也实锤了什么时候隐向量真的在干活（图 3）：在 2D 计数上，置零让准确率暴跌 <strong><code>-35%</code></strong>；在真实 COCO 照片描述上，置零会掉 <strong><code>-3.8 CIDEr</code></strong>，而且注意力热力图清清楚楚拍到了模型自发长出的看图顺序——先扫人物（<code>z₁</code>），再看冲浪板（<code>z₂</code>），最后扫海浪和沙滩（<code>z₃–z₄</code>）。还有一个反直觉的细节：COCO 上<strong>完全不做 SFT 热身</strong>效果最好，提前做 50 步 SFT 反而会把隐向量锁死在 <code>K=0</code> 附近（<code>96.2</code> vs <code>101.3</code>）。
+            好消息是，同一套排查也实锤了隐向量真正干活的样子（图 3）：在 2D 计数上，置零会让准确率暴跌 <strong><code>-35%</code></strong>；在真实 COCO 照片描述上，置零会掉 <strong><code>-3.8 CIDEr</code></strong>，而且注意力热力图清清楚楚拍到了模型自发长出的看图顺序：先扫人物（<code>z₁</code>），再看冲浪板（<code>z₂</code>），最后扫海浪和沙滩（<code>z₃–z₄</code>）。另外还有一个挺反直觉的细节：1.4B 在 COCO 上<strong>完全不做 SFT 热身</strong>反而最好，提前做 50 步 SFT 会把隐向量锁死在 <code>K=0</code> 附近（<code>96.2</code> vs <code>101.3</code>）。
           </p>
           <p data-en>
-            The same check also proved when latent reasoning is genuine (Figure 3): ablating latents drops 2D counting by <strong><code>−35%</code></strong> and real COCO captioning by <strong><code>−3.8 CIDEr</code></strong>, where attention spontaneously moves from <em>surfers (<code>z₁</code>) → surfboards (<code>z₂</code>) → waves &amp; beach (<code>z₃–z₄</code>)</em>. Notably, COCO worked best with <strong>no SFT warmup</strong>—a 50-step SFT warmup pinned latents near <code>K=0</code> (<code>96.2</code> vs <code>101.3</code>).
+            The same check also confirmed when latent reasoning is genuine (Figure 3). Zeroing latents drops 2D counting by <strong><code>−35%</code></strong> and real COCO captioning by <strong><code>−3.8 CIDEr</code></strong>, where visual attention moves naturally from <em>surfers (<code>z₁</code>)</em> to <em>surfboards (<code>z₂</code>)</em> and then to the <em>waves and beach (<code>z₃–z₄</code>)</em>. One surprise stood out on 1.4B COCO: <strong>skipping SFT warmup</strong> worked best, whereas 50 steps of SFT pinned the latents near <code>K=0</code> (<code>96.2</code> vs. <code>101.3</code>).
           </p>
 
           <!-- Unified Interactive Figure 3 (Combines Intervention Audit + 4-Regime Charts + Attention Strips) -->
@@ -1463,8 +1463,8 @@
                 <div class="strip-card-head">
                   <span class="strip-dot" style="background:#1F9D55;"></span>
                   <strong data-zh>COCO 照片（真因果）</strong><strong data-en>COCO Photo (Causal)</strong>
-                  <span data-zh>— 焦点沿 人物（z₁）→ 冲浪板（z₂）→ 海浪沙滩（z₃–z₄）展开</span>
-                  <span data-en>— Focus moves surfers (z₁) → surfboards (z₂) → waves &amp; beach (z₃–z₄)</span>
+                  <span data-zh>· 焦点沿 人物（z₁）→ 冲浪板（z₂）→ 海浪沙滩（z₃–z₄）展开</span>
+                  <span data-en>· Focus moves from surfers (z₁) to surfboards (z₂) to waves &amp; beach (z₃–z₄)</span>
                 </div>
                 <div class="strip-cols" style="grid-template-columns:repeat(5,1fr);"><span>Input</span><span>z₁</span><span>z₂</span><span>z₃</span><span>z₄</span></div>
                 <img src="../assets/rl_blog/strip_coco_k4.png" alt="COCO attention trajectory" loading="lazy" />
@@ -1474,8 +1474,8 @@
                 <div class="strip-card-head">
                   <span class="strip-dot" style="background:#1A73E8;"></span>
                   <strong data-zh>2D 迷宫（真因果）</strong><strong data-en>2D Maze (Causal)</strong>
-                  <span data-zh>— z₁–z₈ 持续紧盯起点、墙壁、通路与终点</span>
-                  <span data-en>— z₁–z₈ stay locked on start, walls, corridor, and goal</span>
+                  <span data-zh>· z₁–z₈ 持续紧盯起点、墙壁、通路与终点</span>
+                  <span data-en>· z₁–z₈ stay locked on start, walls, corridor, and goal</span>
                 </div>
                 <div class="strip-cols" style="grid-template-columns:repeat(9,1fr);"><span>Input</span><span>z₁</span><span>z₂</span><span>z₃</span><span>z₄</span><span>z₅</span><span>z₆</span><span>z₇</span><span>z₈</span></div>
                 <img src="../assets/rl_blog/strip_maze_k8.png" alt="2D maze attention trajectory" loading="lazy" />
@@ -1485,8 +1485,8 @@
                 <div class="strip-card-head">
                   <span class="strip-dot" style="background:#C96442;"></span>
                   <strong data-zh>3D CLEVR（假思考 / 注意力槽）</strong><strong data-en>3D CLEVR (Attention Sink)</strong>
-                  <span data-zh>— z₃ 起注意力飘到灰色边框，随机替换分数不变</span>
-                  <span data-en>— After z₂, attention drifts onto the gray border; random vectors match Full</span>
+                  <span data-zh>· z₃ 起注意力飘到灰色边框，随机替换分数不变</span>
+                  <span data-en>· After z₂, attention drifts onto the gray border; random vectors match Full</span>
                 </div>
                 <div class="strip-cols" style="grid-template-columns:repeat(9,1fr);"><span>Input</span><span>z₁</span><span>z₂</span><span>z₃</span><span>z₄</span><span>z₅</span><span>z₆</span><span>z₇</span><span>z₈</span></div>
                 <img src="../assets/rl_blog/strip_clevr_k8.png" alt="3D CLEVR border drift" loading="lazy" />
@@ -1503,19 +1503,19 @@
             </figcaption>
           </figure>
 
-          <h3><span data-zh>更细粒度的黑盒解剖：隐空间里到底发生了什么？</span><span data-en>Finer-Grained Anatomy: What Actually Happens Inside Latent RL?</span></h3>
+          <h3><span data-zh>更细粒度的黑盒解剖：隐空间里到底发生了什么？</span><span data-en>A Closer Look Inside the Black Box</span></h3>
           <p data-zh>
-            把探针再往深处扎一层，结合我们在 4× H200 上补完的 <strong>Wave 3 全套细粒度扫描</strong>（图 3B，点击上方五个标签切换），会看到五个在总分表里完全看不见的机制规律：
+            把探针再往深处扎一层，加上我们在 4× H200 上刚跑完的 <strong>Wave 3 全套细粒度扫描</strong>（图 3B，点上方五个标签可以切换），能看到五个单看总分表完全察觉不到的现象：
           </p>
           <p data-en>
-            Digging deeper with our saved checkpoints and our completed <strong>Wave 3 fine-grained sweeps</strong> on 4× H200 (Figure 3B, toggle all five tabs) exposes five mechanistic laws hidden behind headline averages:
+            Going one level deeper with our saved checkpoints and our completed <strong>Wave 3 sweeps</strong> on 4× H200 (Figure 3B, toggle the five tabs below) turned up five patterns you would never spot from headline scores alone:
           </p>
           <ul class="prose-list">
-            <li><span data-zh><strong>① 两阶段「脉冲式」计算与线性探针陷阱：</strong>把 <code>vMF simplex</code> 逐步截断（<code>K=0→8</code>），视觉加权计数从 <code>34.2%</code> 爬到 <code>78.3%</code>，有效秩 <code>eRank</code> 走出两轮“展开→压缩”脉冲（<code>6.3 → 15.2 → 7.0 → 16.0 → 7.8</code>）。相反，连<strong>线性探针都会骗人</strong>——100% 假思考的高斯噪声模型，线性探针 <code>R²</code> 依然高达 <code>0.962</code>，只有因果截断/置零才靠得住。</span><span data-en><strong>(1) Two-pass rhythmic compute &amp; the Linear Probe trap:</strong> Truncating <code>vMF simplex</code> lifts weighted counting smoothly (<code>34.2% → 78.3%</code>) with a two-pass <code>eRank</code> pulse (<code>6.3 → 15.2 → 7.0 → 16.0 → 7.8</code>). Even 100% placebo isotropic noise still reads <code>Linear Probe R² = 0.962</code> from visual residual carryover—only causal intervention is trustworthy.</span></li>
-            <li><span data-zh><strong>② 尺度相变拐点在 <code>0.76B</code>（<code>W3-1</code>）：</strong>横跨 <code>LeT-0.16B → 7B</code> 五档全量对比，<code>0.16B</code>（<code>+0.2 pp</code>）和 <code>0.37B</code>（<code>+1.2 pp</code>，因果掉分 <code>0.0 pp</code> 落入假思考）隐空间带宽不足；<strong>跨过 <code>0.76B</code> 突然发生因果相变</strong>——<code>vMF K=8</code> 跃升至 <code>41.7%</code>（反超 <code>CoT-24 +8.1 pp</code>），加权求和清零/跨图替换暴跌 <strong><code>45.8 / 47.5 pp</code></strong>；到 <code>1.4B</code> 领先扩大至 <code>+12.1 pp</code> 并在 OOD 反超 <code>K=0</code>（<code>24.0% vs 21.3%</code>）。</span><span data-en><strong>(2) Causal phase transition at <code>0.76B</code> (<code>W3-1</code>):</strong> Across all five <code>LeT</code> sizes (<code>0.16B → 7B</code>), <code>0.16B–0.37B</code> lack latent bandwidth (<code>0.37B</code> slips into a <code>0.0 pp</code> placebo). Crossing <strong><code>0.76B</code></strong> triggers a sharp transition: <code>vMF K=8</code> jumps to <code>41.7%</code> (<code>+8.1 pp</code> over <code>CoT-24</code>) as weighted-sum causal drop leaps from <code>0.0 → 45.8 pp</code>, expanding to <code>+12.1 pp</code> and an OOD win over <code>K=0</code> at <code>1.4B</code>.</span></li>
-            <li><span data-zh><strong>③ <code>KL β × Top-M</code> 悬崖与「双稳态分叉」（<code>W3-3</code>）：</strong>扫描 <code>β ∈ [0, 0.50]</code> 与 <code>M ∈ [4, 512]</code>，即使 <code>β=0.005</code> 依然彻底坍塌（<code>26.5%</code>），跨过 <code>β=0.04</code> 跃升 <code>+15.4 pp</code>（<code>M=32</code> 呈倒 U 甜点）。最意外的发现是<strong>双稳态分叉</strong>：在临界边沿 <code>β=0.04</code>，准确率相近的两个 <code>M=32</code> 跑次（<code>41.9%</code> vs <code>44.2%</code>）竟分别落入“走捷径（<code>+0.8 pp</code>）”和“真因果（<code>+35.0 pp</code>）”两个盆地；提高到 <code>β=0.15–0.50</code> 才稳定锁进强因果区间（掉分 <code>+13.3 → +57.5 pp</code>）。</span><span data-en><strong>(3) Sharp KL cliff &amp; bistability (<code>W3-3</code>):</strong> Even <code>β=0.005</code> still collapses (<code>26.5%</code>) before a <code>+15.4 pp</code> jump at <code>β=0.04</code> (with <code>M=32</code> forming an inverted-U sweet spot). Crucially, right near <code>β=0.04</code> Latent RL is <strong>bistable</strong>: nearly identical accuracies (<code>41.9%</code> vs <code>44.2%</code>) can land in either a shortcut basin (<code>+0.8 pp</code> drop) or a causal basin (<code>+35.0 pp</code>), while stronger KL (<code>β=0.15–0.50</code>) locks training reliably into causal compute (<code>+13.3 → +57.5 pp</code>).</span></li>
-            <li><span data-zh><strong>④ 破解 <code>7B</code> 冷启动悖论——轻量 <code>SFT-15</code> 胜出，零初始化残差门「打不开」（<code>W3-4</code>）：</strong>在 <code>LeT-7B</code> COCO 上，纯 <code>Zero-SFT</code> 第 0 步暴跌至 <code>51.7</code>（终点 <code>90.9</code>，删掉隐向量反而更高 <code>92.2</code>）。我们实测了<strong>零初始化残差门</strong>（<code>h + tanh(α)·Δz</code>）：它确实彻底消除了第 0 步冲击（<code>79.64</code>），但纯 RL 梯度太弱、160 步后门控仅微开到 <code>0.006</code>（终点 <code>91.1</code>）；反而是<strong>仅 15 步超轻 SFT 热身</strong>既不锁死（<code>78.3 → 96.1</code>，<code>+5.22 CIDEr</code>），又把 Step-5 因果检验从负值翻正（比 <code>K=0</code> 高 <code>+3.55 CIDEr</code>、幻觉 <code>CHAIRs</code> 降 <code>2.25 pp</code>）。</span><span data-en><strong>(4) Solving the <code>7B</code> cold-start shock — light <code>SFT-15</code> beats a zero-init gate (<code>W3-4</code>):</strong> Raw <code>Zero-SFT</code> on <code>LeT-7B</code> COCO suffers a <code>-28.0</code> Step-0 drop (<code>51.7 → 90.9</code>, where <code>K=0</code> still beats <code>K=4</code>). Our <strong>zero-init residual gate</strong> removes Step-0 shock cleanly (<code>79.64</code>), yet pure RL gradients barely pry the gate open (<code>gate_rms = 0.006</code>, ending at <code>91.1</code>). Just <strong>15 steps of light SFT warmup</strong> fixes both: it climbs <code>78.3 → 96.1 (+5.22)</code> without 50-step lock-in and flips causal attribution positive (<code>+3.55 CIDEr</code> over <code>K=0</code>, <code>−2.25 pp CHAIRs</code>).</span></li>
-            <li><span data-zh><strong>⑤ 20 步三阶段演化与误差上限（<code>W3-5</code>）：</strong>密集轨迹显示 RL 增益几乎全部来自多步视觉算术（<code>18.3%→65.8%</code>）与网格路径（<code>20.8%→44.2%</code>），而相对空间几何（<code>vis_spatial</code>）从 <code>0.16B</code> 到 <code>7B</code> 全部锁死在 <code>12%–19%</code>（纯视觉编码器空间绑定瓶颈）；同时在通用问答（G1）上，潜空间 RL 充当了<strong>训练期保熵正则</strong>（<code>Pass@8: 76.8% vs Direct K=0 38.7%</code>，<code>ARC-C OOD +7.7%</code>）。</span><span data-en><strong>(5) 20-step co-adaptation &amp; the spatial ceiling (<code>W3-5</code>):</strong> Dense telemetry shows gains come from visual arithmetic (<code>18.3% → 65.8%</code>) and path planning (<code>20.8% → 44.2%</code>), whereas pure 2D spatial relations (<code>vis_spatial</code>) remain pinned at <code>12%–19%</code> across every scale (<code>0.16B → 7B</code>)—an encoder binding bottleneck. On general QA (G1), latent RL acts as <strong>training-time entropy regularization</strong> (<code>Pass@8: 76.8% vs 38.7%</code>, <code>ARC-C OOD +7.7%</code>).</span></li>
+            <li><span data-zh><strong>① 两轮脉冲计算，以及线性探针为什么会骗人：</strong>把 <code>vMF simplex</code> 一步步截断（<code>K=0→8</code>），视觉加权计数从 <code>34.2%</code> 稳步爬到 <code>78.3%</code>，有效秩 <code>eRank</code> 也自发走出两轮“展开再压缩”的脉冲（<code>6.3 → 15.2 → 7.0 → 16.0 → 7.8</code>）。反过来，千万别轻信线性探针：哪怕是 100% 假思考的高斯噪声模型，线性探针 <code>R²</code> 依然高达 <code>0.962</code>（残差流里本来就留着视觉特征），真正靠得住的还是因果截断和置零。</span><span data-en><strong>1. Two-pass compute, and why linear probes mislead.</strong> Truncating <code>vMF simplex</code> step by step lifts weighted counting smoothly from <code>34.2%</code> to <code>78.3%</code> while <code>eRank</code> pulses twice (<code>6.3 → 15.2 → 7.0 → 16.0 → 7.8</code>). Meanwhile, even a 100% placebo isotropic noise model still reads <code>Linear Probe R² = 0.962</code> because visual features sit in the residual stream. Only causal interventions tell the truth.</span></li>
+            <li><span data-zh><strong>② 尺度相变拐点正好落在 <code>0.76B</code>（<code>W3-1</code>）：</strong>把 <code>LeT-0.16B</code> 到 <code>7B</code> 五个尺度拉通测完后发现，<code>0.16B</code>（<code>+0.2 pp</code>）和 <code>0.37B</code>（<code>+1.2 pp</code>，因果掉分 <code>0.0 pp</code>，直接落入假思考）因为隐空间带宽不够，根本拉不开差距。到了 <strong><code>0.76B</code></strong> 突然出现相变：<code>vMF K=8</code> 一口气跳到 <code>41.7%</code>（反超 <code>CoT-24 +8.1 pp</code>），加权求和清零或跨图替换后暴跌 <strong><code>45.8 / 47.5 pp</code></strong>；再到 <code>1.4B</code>，领先进一步扩大到 <code>+12.1 pp</code>，并在 OOD 上反超 <code>K=0</code>（<code>24.0% vs 21.3%</code>）。</span><span data-en><strong>2. A sharp phase transition at <code>0.76B</code> (<code>W3-1</code>).</strong> Across all five <code>LeT</code> sizes (<code>0.16B</code> to <code>7B</code>), the smaller backbones lack enough latent bandwidth, and <code>0.37B</code> even slips into a <code>0.0 pp</code> placebo. Crossing <strong><code>0.76B</code></strong> flips the regime: <code>vMF K=8</code> jumps to <code>41.7%</code> (<code>+8.1 pp</code> over <code>CoT-24</code>) and its weighted-sum causal drop leaps from <code>0.0</code> to <code>45.8 pp</code>. By <code>1.4B</code>, the margin reaches <code>+12.1 pp</code> with an OOD win over <code>K=0</code>.</span></li>
+            <li><span data-zh><strong>③ <code>KL β × Top-M</code> 悬崖与意想不到的「双稳态分叉」（<code>W3-3</code>）：</strong>二维扫描 <code>β ∈ [0, 0.50]</code> 和 <code>M ∈ [4, 512]</code>，发现即使把 <code>β</code> 设到 <code>0.005</code> 依然会坍塌（<code>26.5%</code>），跨过 <code>β=0.04</code> 才猛跳 <code>+15.4 pp</code>（<code>M=32</code> 是最舒服的倒 U 甜点）。更有意思的是<strong>双稳态分叉</strong>：就在 <code>β=0.04</code> 这条边沿上，两个最终准确率差不多的 <code>M=32</code> 跑次（<code>41.9%</code> vs <code>44.2%</code>），一个滑进了走捷径（掉分 <code>+0.8 pp</code>），另一个走出了真因果（掉分 <code>+35.0 pp</code>）。把 <code>β</code> 提到 <code>0.15–0.50</code> 之后，才稳定锁进强因果区间（掉分 <code>+13.3 → +57.5 pp</code>）。</span><span data-en><strong>3. A steep KL cliff and bistability (<code>W3-3</code>).</strong> Even <code>β=0.005</code> still collapses at <code>26.5%</code> before accuracy jumps <code>+15.4 pp</code> at <code>β=0.04</code>, with <code>M=32</code> forming an inverted-U sweet spot. Right on that <code>β=0.04</code> boundary, training is <strong>bistable</strong>: two runs with nearly identical scores (<code>41.9%</code> vs. <code>44.2%</code>) can settle into either a shortcut basin (<code>+0.8 pp</code> drop) or a causal one (<code>+35.0 pp</code>). Raising <code>β</code> to <code>0.15–0.50</code> reliably locks in causal compute (<code>+13.3</code> to <code>+57.5 pp</code>).</span></li>
+            <li><span data-zh><strong>④ 破解 <code>7B</code> 冷启动悖论：轻量 <code>SFT-15</code> 胜出，零初始化残差门打不开（<code>W3-4</code>）：</strong>在 <code>LeT-7B</code> COCO 上，纯 <code>Zero-SFT</code> 第 0 步就会跌到 <code>51.7</code>（终点 <code>90.9</code>，删掉隐向量反而更高 <code>92.2</code>）。我们专门测了<strong>零初始化残差门</strong>（<code>h + tanh(α)·Δz</code>）：它确实彻底消除了第 0 步掉分（稳在 <code>79.64</code>），但纯 RL 梯度实在太弱，跑完 160 步门控也只微开了 <code>0.006</code>（终点 <code>91.1</code>）。反而是<strong>只做 15 步超轻 SFT 热身</strong>最管用：既不像 50 步 SFT 那样锁死，一路涨到 <code>96.1</code>（<code>+5.22 CIDEr</code>），还把 Step-5 因果检验从负值翻正（比 <code>K=0</code> 高 <code>+3.55 CIDEr</code>，幻觉 <code>CHAIRs</code> 降了 <code>2.25 pp</code>）。</span><span data-en><strong>4. Fixing <code>7B</code> cold-start shock: light <code>SFT-15</code> beats a zero-init gate (<code>W3-4</code>).</strong> Raw <code>Zero-SFT</code> on <code>LeT-7B</code> COCO starts with a <code>−28.0</code> CIDEr drop (<code>51.7</code> to <code>90.9</code>, where <code>K=0</code> still outperforms <code>K=4</code>). Adding a <strong>zero-init residual gate</strong> eliminates the Step-0 shock completely (<code>79.64</code>), but pure RL gradients barely pry the gate open (<code>gate_rms = 0.006</code>, finishing at <code>91.1</code>). Just <strong>15 steps of light SFT warmup</strong> hits the sweet spot: it climbs from <code>78.3</code> to <code>96.1</code> (<code>+5.22</code>) without the 50-step lock-in and flips causal attribution positive (<code>+3.55 CIDEr</code> over <code>K=0</code>, <code>−2.25 pp CHAIRs</code>).</span></li>
+            <li><span data-zh><strong>⑤ 20 步演化与误差天花板（<code>W3-5</code>）：</strong>把 200 步拆成每 20 步看一遍，RL 增益几乎全来自视觉算术（<code>18.3%→65.8%</code>）和网格路径（<code>20.8%→44.2%</code>）。相对空间几何（<code>vis_spatial</code>）从 <code>0.16B</code> 到 <code>7B</code> 全程锁死在 <code>12%–19%</code>，说明这是视觉编码器本身的空间绑定上限。另外在通用问答（G1）上，潜空间 RL 还起到了<strong>训练期保熵正则</strong>的作用（<code>Pass@8: 76.8% vs Direct K=0 38.7%</code>，<code>ARC-C OOD +7.7%</code>）。</span><span data-en><strong>5. 20-step co-adaptation and the spatial ceiling (<code>W3-5</code>).</strong> Dense 20-step logs show that RL gains come almost entirely from visual arithmetic (<code>18.3% → 65.8%</code>) and grid paths (<code>20.8% → 44.2%</code>), whereas pure 2D spatial relations (<code>vis_spatial</code>) stay pinned at <code>12%–19%</code> across every scale from <code>0.16B</code> to <code>7B</code>, pointing to an encoder binding limit. On general QA (G1), latent RL also acts as <strong>training-time entropy regularization</strong> (<code>Pass@8: 76.8% vs. 38.7%</code>, lifting <code>ARC-C OOD</code> by <code>+7.7%</code>).</span></li>
           </ul>
 
           <!-- Interactive Fine-Grained Mechanistic Figure 3B (Upgraded with all 5 Wave 3 Suites) -->
@@ -1544,22 +1544,22 @@
 
         <!-- Section 5: Serial Depth vs. Parallel Search (Unified Interactive Figure 4 + Figure 5) -->
         <section id="scaling">
-          <h2><span data-zh>5. 潜空间怎么扩算力：串行加深很快见顶，并行搜索却一路在涨（直到 N=32 触及自验证上限）</span><span data-en>5. The Scaling Twist: Serial Depth Peaks Early, Parallel Search Climbs—Until N=32</span></h2>
+          <h2><span data-zh>5. 潜空间怎么扩算力：串行加深很快见顶，并行搜索一路上涨（到 N=32 触及自验证上限）</span><span data-en>5. Going Deeper vs. Going Wider: Why Parallel Search Wins Until N=32</span></h2>
 
           <p data-zh>
-            既然确认隐向量真在干活，下一个很自然的问题就是：在文字 RL 里，把思维链越拉越长通常越强；在连续潜空间里，把步数 <code>K</code> 拉长也会一直涨分吗？我们在 COCO 上把步数从 <code>K=0</code> 一路测到 <code>K=12</code>（图 4 左），结论很干脆——<strong>不能</strong>。连续状态每多滚一步就会累积模拟漂移，效果在 <strong><code>K=4</code>（101.3 CIDEr）</strong> 达到峰值，继续拉到 <code>K=12</code> 反而跌回 <code>98.2</code>，幻觉率也从 <code>7.0%</code> 涨到了 <code>9.2%</code>。
+            既然确认隐向量真在干活，下一个很自然的问题就是：在文字 RL 里，思维链拉得越长通常越强；那在连续潜空间里，把步数 <code>K</code> 拉长也会一直涨分吗？我们在 COCO 上把步数从 <code>K=0</code> 一路测到 <code>K=12</code>（图 4 左），结论很干脆：<strong>不能</strong>。连续状态每多滚一步都会累积模拟漂移，效果在 <strong><code>K=4</code>（101.3 CIDEr）</strong> 达到峰值；继续拉到 <code>K=12</code> 反而跌回 <code>98.2</code>，幻觉率也从 <code>7.0%</code> 涨到了 <code>9.2%</code>。
           </p>
           <p data-en>
-            With causal latents verified, we swept serial depth on COCO from <code>K=0</code> to <code>K=12</code> (Figure 4, left). Unlike long text chains, continuous states accumulate analog drift: accuracy peaks sharply at <strong><code>K=4</code> (101.3 CIDEr)</strong> and slides back to <code>98.2</code> at <code>K=12</code> as hallucinations rise to <code>9.2%</code>.
+            With causal latents verified, the next question is natural: longer text chains usually help, so does rolling out more continuous steps <code>K</code> keep paying off? On COCO (Figure 4, left), the answer is no. Continuous states accumulate analog drift: accuracy peaks sharply at <strong><code>K=4</code> (101.3 CIDEr)</strong> and slips back to <code>98.2</code> by <code>K=12</code> as hallucinations climb to <code>9.2%</code>.
           </p>
           <p data-zh>
-            既然纵向加深容易飘，我们改成了横向<strong>并行搜索</strong>。依托 <strong>LeT</strong> 的统一理解—生成架构，生成的候选图像潜变量不用解码成像素，也不需要外接 CLIP，直接送回<strong>同一个 LeT 主干</strong>算一遍原 Prompt 似然，自己就是零成本打分器。在 <code>LeT-1.4B-T2I</code>（<code>N=1→16</code>）和刚刚补充跑完的 <strong><code>LeT-7B-T2I</code>（<code>N=1→32</code>，Spearman 秩相关 <code>ρ = +0.377</code>）</strong> 上，组合胜率都在 <code>N=8–16</code> 冲上 <strong><code>72.9%</code></strong>（7B 甚至超过单 Prompt CLIP 最大值 <code>66.7%</code>，CLIP <code>27.41 → 29.58</code>）。
+            既然纵向加深容易飘，我们干脆转向横向<strong>并行搜索</strong>。依托 <strong>LeT</strong> 的统一理解与生成架构，生成的候选图像潜变量不用解码成像素，也不需要外接 CLIP，直接送回<strong>同一个 LeT 主干</strong>算一遍原 Prompt 似然，模型自己就是零成本打分器。在 <code>LeT-1.4B-T2I</code>（<code>N=1→16</code>）和刚刚补完的 <strong><code>LeT-7B-T2I</code>（<code>N=1→32</code>，Spearman 秩相关 <code>ρ = +0.377</code>）</strong> 上，组合胜率都在 <code>N=8–16</code> 冲上了 <strong><code>72.9%</code></strong>（7B 甚至超过单 Prompt CLIP 最大值 <code>66.7%</code>，CLIP 从 <code>27.41</code> 升至 <code>29.58</code>）。
           </p>
           <p data-zh>
-            但把 <code>LeT-7B-T2I</code> 继续推到 <strong><code>N=32</code></strong> 时，我们抓到了一个极其关键的细粒度拐点：整体 CLIP 几乎停在原地（<code>29.58 → 29.65</code>），<strong>组合胜率反而从 <code>72.9%</code> 掉回了 <code>60.4%</code>（<code>−12.5%</code>）</strong>！这正是<strong>自验证器的 Goodhart 效应</strong>——任何学出来的内部打分器（不管是文生图自评分，还是下一节的物理世界模型）都有有限的信任半径（这里约为 <code>N=8–16</code>），超过这个半径硬刷分，就会开始钻打分器自己的偏置漏洞。
+            不过把 <code>LeT-7B-T2I</code> 继续推到 <strong><code>N=32</code></strong> 时，我们撞见了一个非常关键的拐点：整体 CLIP 几乎停在原地（<code>29.58 → 29.65</code>），<strong>组合胜率反而从 <code>72.9%</code> 掉回了 <code>60.4%</code>（<code>−12.5%</code>）</strong>。这就是典型的<strong>自验证器 Goodhart 效应</strong>：任何学出来的内部打分器（不管是文生图自评分，还是下一节的物理世界模型）都有有限的信任半径（在这里大概是 <code>N=8–16</code>）。超过这个半径继续硬刷分，搜索就开始钻打分器自己的偏置漏洞了。
           </p>
           <p data-en>
-            Instead of going deeper, we went <strong>wider in parallel</strong>. Because <strong>LeT</strong> shares one embedding space for understanding and generation, candidate image latents feed straight back into the <strong>same LeT model</strong> to score prompt likelihood—a free self-verifier with <strong>no external reward model</strong>. Across both <code>LeT-1.4B-T2I</code> (<code>N=1→16</code>) and our new <strong><code>LeT-7B-T2I</code> sweep (<code>N=1→32</code>, Spearman <code>ρ = +0.377</code>)</strong>, compositional win-rate climbs cleanly to <strong><code>72.9%</code></strong> at <code>N=8–16</code> (CLIP <code>27.41 → 29.58</code>). Pushing further to <strong><code>N=32</code></strong> exposes a crisp <strong>self-verifier Goodhart inflection</strong>: CLIP stalls at <code>29.65</code> while compositional win-rate drops from <code>72.9% → 60.4%</code>—confirming that every learned internal scorer has a finite trust radius.
+            Since going deeper drifts, we went <strong>wider in parallel</strong>. Because <strong>LeT</strong> uses one embedding space for understanding and generation, candidate image latents feed straight back into the <strong>same LeT backbone</strong> to score prompt likelihood, giving us a free self-verifier with <strong>no external reward model</strong>. Across both <code>LeT-1.4B-T2I</code> (<code>N=1→16</code>) and our new <strong><code>LeT-7B-T2I</code> sweep (<code>N=1→32</code>, Spearman <code>ρ = +0.377</code>)</strong>, compositional win-rate climbs steadily to <strong><code>72.9%</code></strong> at <code>N=8–16</code> (CLIP <code>27.41 → 29.58</code>). Push further to <strong><code>N=32</code></strong>, though, and a clear <strong>Goodhart inflection</strong> appears: CLIP stalls at <code>29.65</code> while win-rate drops back to <code>60.4%</code>. Every learned internal scorer has a finite trust radius.
           </p>
 
           <!-- Unified Interactive Figure 4 (SVG Curves + Directly Linked K/N Scrubbers) -->
@@ -1670,19 +1670,19 @@
 
         <!-- Section 6: World Models & 3D Robotics -->
         <section id="world-models">
-          <h2><span data-zh>6. 回到世界模型与 3D 机器人：同样的坑和解法</span><span data-en>6. Back to World Models &amp; 3D Robotics: The Exact Same Pattern</span></h2>
+          <h2><span data-zh>6. 回到世界模型与 3D 机器人：同样的坑，同样的解法</span><span data-en>6. Back to World Models and 3D Robotics: The Same Pattern</span></h2>
 
           <p data-zh>
-            把视线拉回第 1 节提到的 Dyna 和 Dreamer，前面在多模态大模型上摸出来的两条规律，放到物理控制里居然一模一样。<strong>第一，没有真实接地的潜空间优化极容易自己骗自己</strong>——哪怕给世界模型加上多头悲观集成，只要几个头共享同一个编码器，碰到分布外状态就会一起犯错，仍有 <code>82.6%</code> 的轨迹钻进假高分陷阱；把编码器拆成<strong>独立多主干</strong>，再配合少量真实环境在线校准，陷阱率就在所有种子上直接归零（<strong><code>0.0%</code></strong>）。
+            把视线拉回第 1 节提到的 Dyna 和 Dreamer，前面在多模态大模型上摸出来的两条规律，放到物理控制里居然如出一辙。<strong>第一，没有真实接地的潜空间优化极容易自己骗自己。</strong>哪怕给世界模型加上多头悲观集成，只要几个头共享同一个编码器，碰到分布外状态就会一起犯错，仍有 <code>82.6%</code> 的轨迹钻进假高分陷阱。把编码器拆成<strong>独立多主干</strong>，再配合少量真实环境在线校准，陷阱率就在所有种子上直接归零（<strong><code>0.0%</code></strong>）。
           </p>
           <p data-en>
-            Returning to the Dyna and Dreamer control lineage, the same two laws hold word for word: <strong>first, ungrounded latent optimization easily fools itself</strong>—heads sharing one encoder make identical OOD errors, so pessimism still falls into reward traps <code>82.6%</code> of the time, whereas <strong>independent encoders + brief online calibration</strong> drive traps to <strong><code>0.0%</code></strong> across all seeds.
+            Stepping back to the Dyna and Dreamer control lineage, the exact same two lessons show up. <strong>First, ungrounded latent optimization readily fools itself.</strong> Even with pessimistic multi-head ensembles, heads that share one encoder make correlated OOD errors and still fall into reward traps <code>82.6%</code> of the time. Switching to <strong>independent encoders plus brief online calibration</strong> brings traps down to <strong><code>0.0%</code></strong> across all seeds.
           </p>
           <p data-zh>
-            <strong>第二，一旦动力学够稳，并行潜空间搜索在机器人上同样立竿见影</strong>——在 10 项 3D MuJoCo 机械臂任务上，对动作流的潜噪声做测试时搜索（<code>LeWAM + noise steering</code>），综合成功率直接推到 <strong><code>45.2%</code></strong>，OOD 净增 <strong><code>+5.8%</code></strong>，和文生图里的潜空间搜索完全是同一套思路（图 6）。
+            <strong>第二，一旦动力学够稳，并行潜空间搜索在机器人上同样立竿见影。</strong>在 10 项 3D MuJoCo 机械臂任务上，对动作流的潜噪声做测试时搜索（<code>LeWAM + noise steering</code>），综合成功率直接推到 <strong><code>45.2%</code></strong>，OOD 净增 <strong><code>+5.8%</code></strong>，和文生图里的潜空间搜索完全是同一套思路（图 6）。
           </p>
           <p data-en>
-            <strong>Second, once dynamics are grounded, parallel latent search transfers cleanly</strong>—searching in the action flow's latent noise space (<code>LeWAM + noise steering</code>) lifts 10-task MuJoCo success to <strong><code>45.2%</code></strong> (<strong><code>+5.8%</code> OOD</strong>), directly mirroring our text-to-image search (Figure 6).
+            <strong>Second, once dynamics are grounded, parallel latent search transfers directly to control.</strong> Searching over the action flow's latent noise space (<code>LeWAM + noise steering</code>) raises 10-task MuJoCo success to <strong><code>45.2%</code></strong> (<strong><code>+5.8%</code> OOD</strong>), mirroring our text-to-image search (Figure 6).
           </p>
 
           <!-- Figure 6 -->
@@ -1716,10 +1716,10 @@
           <h2><span data-zh>7. 总结：什么场景用文字，什么场景用潜空间</span><span data-en>7. Summary: One Mental Model &amp; Quick Selector</span></h2>
 
           <p data-zh>
-            把这 50 多组实验压成一句大白话：<strong>离散文字和连续潜空间不是谁替代谁，而是两种性质完全不同的计算介质</strong>。文字像数字电路，适合长链条、零容错的符号推理；潜空间像高带宽模拟态，速度快、不丢空间几何，适合短程规划，再靠并行搜索和真实环境校准往上扩。
+            把这 60 多组实验压成一句大白话：<strong>离散文字和连续潜空间不是谁替代谁，而是两种性质完全不同的计算介质</strong>。文字像数字电路，适合长链条、零容错的符号推理；潜空间像高带宽模拟态，速度快、不丢空间几何，适合短程规划，再靠并行搜索和真实环境校准往上扩。
           </p>
           <p data-en>
-            In one sentence: <strong>tokens and continuous latents are not rivals—they are two different compute media</strong>. Tokens act like digital registers built for long exact chains; continuous latents act like high-bandwidth analog states that excel at short depth and grounded parallel search.
+            In short, <strong>discrete tokens and continuous latents are not rivals; they are two different compute media</strong>. Tokens work like digital registers built for long, exact symbolic chains. Continuous latents act like high-bandwidth analog states that work best at short depth and scale through grounded parallel search.
           </p>
 
           <!-- 2x2 Key Finding Cards (Exact Twin of Post #01 .app-grid) -->
@@ -1810,12 +1810,12 @@
             </div>
           </div>
 
-          <h3><span data-zh>细粒度实证总览（Wave 3 全部 5 组受控实验已完成）</span><span data-en>Fine-Grained Verification Ledger (All 5 Wave 3 Suites Completed)</span></h3>
+          <h3><span data-zh>细粒度实证总览（Wave 3 全部 5 组受控实验已完成）</span><span data-en>Wave 3 Verification Ledger (All 5 Follow-Up Sweeps Complete)</span></h3>
           <p data-zh>
-            为了把这篇专栏从“现象观察”推进到“可量化相图与设计准则”，我们在 4× H200 上完整跑完了 <a href="https://github.com/WayneJin0918/LatentLab/blob/main/docs/EXPLORE_RL_IN_LATENT_SPACE_PLAN.md" target="_blank" rel="noopener"><code>EXPLORE_RL_IN_LATENT_SPACE_PLAN.md</code></a> 中的全部 5 组 Wave 3 受控实验，所有原始 JSON 均已归档在 <code>benchmarks/v23..v26_*.json</code>：
+            为了把前面看到的现象落成可复用的相图和设计准则，我们在 4× H200 上跑完了 <a href="https://github.com/WayneJin0918/LatentLab/blob/main/docs/EXPLORE_RL_IN_LATENT_SPACE_PLAN.md" target="_blank" rel="noopener"><code>EXPLORE_RL_IN_LATENT_SPACE_PLAN.md</code></a> 里的全部 5 组 Wave 3 受控实验，原始 JSON 均已归档在 <code>benchmarks/v23..v26_*.json</code>：
           </p>
           <p data-en>
-            To push from headline findings to quantitative phase boundaries and design rules, we completed all 5 surgical Wave 3 sweeps on 4× H200 (<a href="https://github.com/WayneJin0918/LatentLab/blob/main/docs/EXPLORE_RL_IN_LATENT_SPACE_PLAN.md" target="_blank" rel="noopener"><code>EXPLORE_RL_IN_LATENT_SPACE_PLAN.md</code></a>), archiving raw JSON logs in <code>benchmarks/v23..v26_*.json</code>:
+            To turn these observations into concrete thresholds and recipes, we ran all five Wave 3 follow-up sweeps on 4× H200 (<a href="https://github.com/WayneJin0918/LatentLab/blob/main/docs/EXPLORE_RL_IN_LATENT_SPACE_PLAN.md" target="_blank" rel="noopener"><code>EXPLORE_RL_IN_LATENT_SPACE_PLAN.md</code></a>) and archived the raw JSON logs in <code>benchmarks/v23..v26_*.json</code>:
           </p>
           <div class="data-table-wrap">
             <table class="clean-tb">
@@ -2446,13 +2446,13 @@ python scripts/figures/render_rl_latent_space_figs.py</code></pre>
       const AUDITS = [
         { id: "coco", en: "COCO Captioning", zh: "COCO 图像描述", unit: " CIDEr", subEn: "Causal (−3.8)", subZh: "真因果（−3.8）", vals: [101.3, 97.5, 98.1, 97.6], ymin: 92, ymax: 103.5, col: "#1F9D55",
           zhDiag: (i, d) => i === 0 ? "<b>COCO（真因果）：</b>完整 4 步隐思考 101.3 CIDEr；点右上角 <code>K=0 / Zero / Rand</code> 看掉分幅度。" : `<b>COCO（真因果实锤）：</b>干预后下跌 <b>${d.toFixed(1)} CIDEr</b>，说明 z₁–z₄ 确实承载了视觉规划。`,
-          enDiag: (i, d) => i === 0 ? "<b>COCO (Causal):</b> Full 4-step latent hits 101.3 CIDEr; click <code>K=0 / Zero / Rand</code> above to test." : `<b>COCO (Confirmed Causal):</b> Drops <b>${d.toFixed(1)} CIDEr</b> under intervention—proving z₁–z₄ carry real visual planning.` },
+          enDiag: (i, d) => i === 0 ? "<b>COCO (Causal):</b> Full 4-step latent hits 101.3 CIDEr; click <code>K=0 / Zero / Rand</code> above to test." : `<b>COCO (Confirmed Causal):</b> Drops <b>${d.toFixed(1)} CIDEr</b> under intervention, confirming that z₁–z₄ carry real visual planning.` },
         { id: "wsum", en: "2D Counting", zh: "2D 视觉计数", unit: "%", subEn: "Causal (−35%)", subZh: "真因果（−35%）", vals: [78.3, 43.3, 43.3, 43.3], ymin: 25, ymax: 88, col: "#1A73E8",
           zhDiag: (i, d) => i === 0 ? "<b>2D 计数（强因果）：</b>完整隐思考 78.3%；任选右侧干预即可看到断崖下跌。" : `<b>2D 计数（强因果实锤）：</b>干预后暴跌 <b>${d.toFixed(1)}%</b>，直接退回盲猜水平。`,
           enDiag: (i, d) => i === 0 ? "<b>2D Counting (Strong Causal):</b> Full rollout hits 78.3%; click any intervention to see the cliff." : `<b>2D Counting (Confirmed Causal):</b> Collapses <b>${d.toFixed(1)}%</b> under intervention.` },
         { id: "clevr", en: "3D CLEVR", zh: "3D CLEVR", unit: "%", subEn: "Sink (Rand=Full)", subZh: "注意力槽（随机不掉）", vals: [31.0, 29.7, 30.3, 31.0], ymin: 25, ymax: 35, col: "#C96442",
-          zhDiag: (i, d) => i === 3 ? "<b>3D CLEVR（当场抓包）：</b>换成随机向量依然是 <b>31.0%（0.0 掉分）</b>——隐向量只是注意力槽！" : `<b>3D CLEVR（假思考预警）：</b>当前变化仅 <b>${d.toFixed(1)}%</b>，点击 <code>Rand</code> 看随机替换的零掉分抓包。`,
-          enDiag: (i, d) => i === 3 ? "<b>3D CLEVR (Caught!):</b> Random vectors still score <b>31.0% (0.0 drop)</b>—pure attention sinks." : `<b>3D CLEVR (Sink Warning):</b> Shift is only <b>${d.toFixed(1)}%</b>; click <code>Rand</code> to expose the zero-drop catch.` },
+          zhDiag: (i, d) => i === 3 ? "<b>3D CLEVR（当场抓包）：</b>换成随机向量依然是 <b>31.0%（0.0 掉分）</b>，隐向量只是注意力槽！" : `<b>3D CLEVR（假思考预警）：</b>当前变化仅 <b>${d.toFixed(1)}%</b>，点 <code>Rand</code> 看随机替换的零掉分抓包。`,
+          enDiag: (i, d) => i === 3 ? "<b>3D CLEVR (Caught!):</b> Random vectors still score <b>31.0% (0.0 drop)</b>: pure attention sinks." : `<b>3D CLEVR (Sink Warning):</b> Shift is only <b>${d.toFixed(1)}%</b>; click <code>Rand</code> to expose the zero-drop catch.` },
         { id: "iso", en: "Isotropic Noise", zh: "各向同性噪声", unit: "%", subEn: "Ignored (flat)", subZh: "完全被忽略", vals: [36.0, 36.3, 36.5, 36.9], ymin: 30, ymax: 41, col: "#D93025",
           zhDiag: (i, d) => i === 0 ? "<b>各向同性高斯噪声（被忽略）：</b>流形外噪声看似 36.0%，点击右侧任意干预验真伪。" : `<b>各向同性噪声（完全无效）：</b>干预后分数反而微涨 <b>+${Math.abs(d).toFixed(1)}%</b>，模型早已无视它。`,
           enDiag: (i, d) => i === 0 ? "<b>Isotropic Noise (Ignored):</b> Reads 36.0% at Full; click any intervention to verify." : `<b>Isotropic Noise (Completely Ignored):</b> Score actually nudges up <b>+${Math.abs(d).toFixed(1)}%</b> when removed.` }
@@ -2497,7 +2497,7 @@ python scripts/figures/render_rl_latent_space_figs.py</code></pre>
           }
         } else {
           const r = chosen[0], W = 760, PL = 64, PR = 736, TOP = 38, BASE = 186, H = BASE + 30, svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }, wrap);
-          svgEl("text", { x: PL, y: 18, "font-size": 14, "font-weight": 700, fill: r.col, text: `${t(r.en, r.zh)} — ${t(r.subEn, r.subZh)}` }, svg);
+          svgEl("text", { x: PL, y: 18, "font-size": 14, "font-weight": 700, fill: r.col, text: `${t(r.en, r.zh)} · ${t(r.subEn, r.subZh)}` }, svg);
           const bCols = [r.col, "#5F6368", "#9AA0A6", "#BDC1C6"], slot = (PR - PL) / 4, bw = 80;
           r.vals.forEach((v, bi) => {
             const cx = PL + slot * (bi + 0.5), ty = BASE - (BASE - TOP) * Math.max(0.06, (v - r.ymin) / (r.ymax - r.ymin)), g = svgEl("g", {}, svg);
@@ -2588,7 +2588,7 @@ python scripts/figures/render_rl_latent_space_figs.py</code></pre>
             title: t("W3-5 · 20-Step Co-Adaptation & Per-Task Error Ceiling (LeT-1.4B)", "W3-5 · 每 20 步协同演化与分任务误差天花板（LeT-1.4B）"),
             leg: `<span class="li"><span class="sw" style="background:#1A73E8"></span>Weighted Sum (18→66%)</span><span class="li"><span class="sw" style="background:#1F9D55"></span>Grid Path (21→44%)</span><span class="li"><span class="sw" style="background:#5F6368"></span>Object Count (38→43%)</span><span class="li"><span class="sw" style="background:#D93025"></span>2D Spatial (stuck 15%!)</span>`,
             capZh: "Figure 3B (W3-5 20 步演化与误差解剖). 增益呈三阶段跃升：前 40 步算术起飞（18.3→45.8%），120–140 步路径与算术双突破（45.8% / 63.3%）；但纯空间关系 vis_spatial 全程锁死在 11%–19%，跨 0.16B→7B 全尺度暴露编码器空间绑定上限。",
-            capEn: "Figure 3B (W3-5 20-Step Telemetry). Gains unfold in 3 phases—arithmetic ignites by Step 40 (18.3→45.8%) and path+arithmetic break through at Steps 120–140—while pure 2D spatial relations stay pinned at 11%–19% across every model scale.",
+            capEn: "Figure 3B (W3-5 20-Step Telemetry). Gains unfold in three phases: arithmetic ignites by Step 40 (18.3→45.8%) and path plus arithmetic break through at Steps 120–140, while pure 2D spatial relations stay pinned at 11%–19% across every model scale.",
             xLabels: ["0", "20", "40", "60", "80", "100", "120", "140", "160", "180", "200"],
             xTitle: t("RL Steps (Dense 20-Step Per-Task Val Pass@1, M=32, β=0.04)", "RL 训练步数（每 20 步分任务 Val Pass@1，M=32，β=0.04）"),
             yMin: 5, yMax: 72, yTicks: [10, 25, 40, 55, 70], yFmt: v => v + "%",
