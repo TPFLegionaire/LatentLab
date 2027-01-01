@@ -1,0 +1,355 @@
+{
+  "benchmark": "v28_lossy_multimodal_and_collinearity_breaker",
+  "protocol_4lock": {
+    "lock1_budget_and_seeds": {
+      "train_transitions": 512,
+      "eval_transitions": 256,
+      "updates": 160,
+      "seeds": [
+        11,
+        23,
+        37,
+        53,
+        71
+      ]
+    },
+    "lock2_provenance": "From-Scratch JEPA (equal D=8 latent budget, identical 2-layer SiLU encoders)",
+    "lock3_speed_safety_collapse": "ms_per_step, Hz, NaN dead-sensor crash count, and CollapseGuard report included per seed",
+    "lock4_upstream_ref": "https://github.com/TPFLegionaire/jepa-lossy-multimodal/releases/tag/v0.5.0"
+  },
+  "aggregated_5seed": {
+    "symmetric_jepa_naive_level": {
+      "private_contact_force_r2": {
+        "mean": 0.0912,
+        "std": 0.0256
+      },
+      "free_air_gravity_leak_r2": {
+        "mean": 0.0647,
+        "std": 0.028
+      },
+      "positive_causal_jacobian_pct": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "zero_cmd_gripper_drift": {
+        "mean": 0.1161,
+        "std": 0.0418
+      },
+      "ms_per_step": {
+        "mean": 1.9034,
+        "std": 0.0757
+      }
+    },
+    "linear_split_naive_level": {
+      "private_contact_force_r2": {
+        "mean": 0.8461,
+        "std": 0.0119
+      },
+      "free_air_gravity_leak_r2": {
+        "mean": 0.1758,
+        "std": 0.0345
+      },
+      "positive_causal_jacobian_pct": {
+        "mean": 6.66,
+        "std": 14.8922
+      },
+      "zero_cmd_gripper_drift": {
+        "mean": 0.1336,
+        "std": 0.0302
+      },
+      "ms_per_step": {
+        "mean": 3.5184,
+        "std": 0.2189
+      }
+    },
+    "lossy_multimodal_deconfounded": {
+      "private_contact_force_r2": {
+        "mean": 0.8848,
+        "std": 0.0653
+      },
+      "free_air_gravity_leak_r2": {
+        "mean": 0.1249,
+        "std": 0.0535
+      },
+      "positive_causal_jacobian_pct": {
+        "mean": 100.0,
+        "std": 0.0
+      },
+      "zero_cmd_gripper_drift": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "ms_per_step": {
+        "mean": 7.8942,
+        "std": 0.2332
+      }
+    }
+  },
+  "per_seed": {
+    "11": {
+      "symmetric_jepa_naive_level": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.099,
+        "free_air_gravity_leak_r2": 0.0792,
+        "positive_causal_jacobian_pct": 0.0,
+        "zero_cmd_gripper_drift": 0.130228,
+        "ms_per_step": 2.005,
+        "steps_per_sec_hz": 498.8,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": false,
+          "mean_std": 0.9896,
+          "min_std": 0.869,
+          "erank": 1.98,
+          "fake_erank_trap": false
+        }
+      },
+      "linear_split_naive_level": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.83,
+        "free_air_gravity_leak_r2": 0.1275,
+        "positive_causal_jacobian_pct": 0.0,
+        "zero_cmd_gripper_drift": 0.171105,
+        "ms_per_step": 3.475,
+        "steps_per_sec_hz": 287.8,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": false,
+          "mean_std": 1.4159,
+          "min_std": 1.073,
+          "erank": 4.89,
+          "fake_erank_trap": false
+        }
+      },
+      "lossy_multimodal_deconfounded": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.9251,
+        "free_air_gravity_leak_r2": 0.1564,
+        "positive_causal_jacobian_pct": 100.0,
+        "zero_cmd_gripper_drift": 0.0,
+        "ms_per_step": 7.718,
+        "steps_per_sec_hz": 129.6,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": true,
+          "mean_std": 1.0353,
+          "min_std": 0.9375,
+          "erank": 9.79,
+          "fake_erank_trap": false
+        }
+      }
+    },
+    "23": {
+      "symmetric_jepa_naive_level": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.0962,
+        "free_air_gravity_leak_r2": 0.0954,
+        "positive_causal_jacobian_pct": 0.0,
+        "zero_cmd_gripper_drift": 0.067938,
+        "ms_per_step": 1.874,
+        "steps_per_sec_hz": 533.7,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": false,
+          "mean_std": 0.8863,
+          "min_std": 0.7911,
+          "erank": 3.41,
+          "fake_erank_trap": false
+        }
+      },
+      "linear_split_naive_level": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.8427,
+        "free_air_gravity_leak_r2": 0.1655,
+        "positive_causal_jacobian_pct": 0.0,
+        "zero_cmd_gripper_drift": 0.102059,
+        "ms_per_step": 3.384,
+        "steps_per_sec_hz": 295.5,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": false,
+          "mean_std": 1.6082,
+          "min_std": 1.0716,
+          "erank": 2.6,
+          "fake_erank_trap": false
+        }
+      },
+      "lossy_multimodal_deconfounded": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.9267,
+        "free_air_gravity_leak_r2": 0.079,
+        "positive_causal_jacobian_pct": 100.0,
+        "zero_cmd_gripper_drift": 0.0,
+        "ms_per_step": 7.814,
+        "steps_per_sec_hz": 128.0,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": true,
+          "mean_std": 1.0135,
+          "min_std": 0.8969,
+          "erank": 9.73,
+          "fake_erank_trap": false
+        }
+      }
+    },
+    "37": {
+      "symmetric_jepa_naive_level": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.0695,
+        "free_air_gravity_leak_r2": 0.0641,
+        "positive_causal_jacobian_pct": 0.0,
+        "zero_cmd_gripper_drift": 0.17958,
+        "ms_per_step": 1.841,
+        "steps_per_sec_hz": 543.1,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": false,
+          "mean_std": 0.8449,
+          "min_std": 0.7804,
+          "erank": 1.85,
+          "fake_erank_trap": false
+        }
+      },
+      "linear_split_naive_level": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.8558,
+        "free_air_gravity_leak_r2": 0.2232,
+        "positive_causal_jacobian_pct": 33.3,
+        "zero_cmd_gripper_drift": 0.157119,
+        "ms_per_step": 3.399,
+        "steps_per_sec_hz": 294.2,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": false,
+          "mean_std": 1.2437,
+          "min_std": 1.0236,
+          "erank": 5.16,
+          "fake_erank_trap": false
+        }
+      },
+      "lossy_multimodal_deconfounded": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.7702,
+        "free_air_gravity_leak_r2": 0.1858,
+        "positive_causal_jacobian_pct": 100.0,
+        "zero_cmd_gripper_drift": 0.0,
+        "ms_per_step": 7.663,
+        "steps_per_sec_hz": 130.5,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": true,
+          "mean_std": 0.9715,
+          "min_std": 0.7774,
+          "erank": 9.01,
+          "fake_erank_trap": false
+        }
+      }
+    },
+    "53": {
+      "symmetric_jepa_naive_level": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.0637,
+        "free_air_gravity_leak_r2": 0.0647,
+        "positive_causal_jacobian_pct": 0.0,
+        "zero_cmd_gripper_drift": 0.104094,
+        "ms_per_step": 1.836,
+        "steps_per_sec_hz": 544.8,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": false,
+          "mean_std": 0.8989,
+          "min_std": 0.8153,
+          "erank": 1.86,
+          "fake_erank_trap": false
+        }
+      },
+      "linear_split_naive_level": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.842,
+        "free_air_gravity_leak_r2": 0.1829,
+        "positive_causal_jacobian_pct": 0.0,
+        "zero_cmd_gripper_drift": 0.107423,
+        "ms_per_step": 3.429,
+        "steps_per_sec_hz": 291.6,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": false,
+          "mean_std": 1.2005,
+          "min_std": 1.0787,
+          "erank": 4.43,
+          "fake_erank_trap": false
+        }
+      },
+      "lossy_multimodal_deconfounded": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.9046,
+        "free_air_gravity_leak_r2": 0.144,
+        "positive_causal_jacobian_pct": 100.0,
+        "zero_cmd_gripper_drift": 0.0,
+        "ms_per_step": 8.076,
+        "steps_per_sec_hz": 123.8,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": true,
+          "mean_std": 0.9581,
+          "min_std": 0.8687,
+          "erank": 8.98,
+          "fake_erank_trap": false
+        }
+      }
+    },
+    "71": {
+      "symmetric_jepa_naive_level": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.1274,
+        "free_air_gravity_leak_r2": 0.0201,
+        "positive_causal_jacobian_pct": 0.0,
+        "zero_cmd_gripper_drift": 0.098695,
+        "ms_per_step": 1.961,
+        "steps_per_sec_hz": 509.8,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": false,
+          "mean_std": 0.9412,
+          "min_std": 0.812,
+          "erank": 1.89,
+          "fake_erank_trap": false
+        }
+      },
+      "linear_split_naive_level": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.8598,
+        "free_air_gravity_leak_r2": 0.18,
+        "positive_causal_jacobian_pct": 0.0,
+        "zero_cmd_gripper_drift": 0.130418,
+        "ms_per_step": 3.905,
+        "steps_per_sec_hz": 256.1,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": false,
+          "mean_std": 1.4113,
+          "min_std": 1.0113,
+          "erank": 3.9,
+          "fake_erank_trap": false
+        }
+      },
+      "lossy_multimodal_deconfounded": {
+        "provenance": "From-Scratch JEPA",
+        "private_contact_force_r2": 0.8975,
+        "free_air_gravity_leak_r2": 0.0595,
+        "positive_causal_jacobian_pct": 100.0,
+        "zero_cmd_gripper_drift": 0.0,
+        "ms_per_step": 8.2,
+        "steps_per_sec_hz": 121.9,
+        "train_eval_crashes": 0,
+        "collapse_guard": {
+          "healthy": true,
+          "mean_std": 1.0146,
+          "min_std": 0.8997,
+          "erank": 10.47,
+          "fake_erank_trap": false
+        }
+      }
+    }
+  }
+}
