@@ -50,6 +50,10 @@ from latentlab.models.foundational_laws import (
     measure_variance_hijacking,
     plan_cem_placebo_and_trust,
 )
+from latentlab.models.heuristic_code_policy import (
+    Track1HeuristicCodePolicy,
+    Track2PlatonicCodePolicy,
+)
 from latentlab.models.intact_zero import (
     ARLatentPredictor,
     CenteredTangentAlignHead,
@@ -168,6 +172,8 @@ __all__ = [
     "TDMPC2Config",
     "TDMPC2WorldModel",
     "TwoRoomClassicalController",
+    "Track1HeuristicCodePolicy",
+    "Track2PlatonicCodePolicy",
     "VJEPA2ACConfig",
     "VJEPA2ACWorldModel",
     "barlow_twins_loss",

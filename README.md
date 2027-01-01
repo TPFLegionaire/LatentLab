@@ -37,26 +37,24 @@
 
 ## News
 
-<div style="max-height: 230px; overflow-y: auto; border: 1px solid #d0d7de; border-radius: 8px; padding: 10px 14px;">
-
-- **`[2026-12-26]`** **`LatentBench-Robo Primary: Action-First Representation & Generalization` Released ([`v24` JSON](benchmarks/v24_robo_platonic_action_primary.json))**: Pure-3D MuJoCo high-level semantic control (`P1–P6`) balancing **70% Embodied Action Control &amp; Multi-Horizon Rollout Dynamics + 30% Proprio-Free Platonic Geometry** ([arXiv:2405.07987](https://arxiv.org/abs/2405.07987)). Across `20` distinct models (`3` seeds), **`LeWAM (DINOv2 · Flow Noise-Steer)` (`53.5`, `GenSR 41.7%`, `R² 25.3%`)** takes **#1**, ahead of **`DINO-WM *` (`51.2`)**, **`JAM-Small` (`46.1`, #1 Platonic `49.8%` / `SemProbe 80.6%`)**, from-scratch **`LatentLab HA-CALI *` (`42.4`, `TTC +20.8%`)**, **`V-JEPA 2-AC *` (`42.2`)**, and **`LeWAM-Scratch` (`39.8`)**, while all reactive BC baselines collapse to `0.0%` on Semantic &amp; Causal Shift (`P2/P6`).
-- **`[2026-12-26]`** **Mandatory Score Submission &amp; Verification Rule ([`docs/SUBMISSION_RULES.md`](docs/SUBMISSION_RULES.md))**: To keep all leaderboards independently verifiable, self-reported score submissions (PR or Issue) **must** follow the submission rules and attach **(1) full 3-seed run logs** (`42, 123, 2026` with CLI command, git SHA, GPU, and `CollapseGuard` output) and **(2) a detailed per-task, per-seed raw JSON** under `benchmarks/` (including provenance &amp; 4-Lock disclosures).
-- **`[2026-12-26]`** **`LatentBench-Robo` Track 1 Updated (`15` Models) — Merged [PR #4 `WAE`](https://github.com/WayneJin0918/LatentLab/pull/4) &amp; [PR #3 `GramReg`](https://github.com/WayneJin0918/LatentLab/pull/3)**: **[`WAE (Flow-Steer)`](docs/robo/wae/README.md)** sets a new **#1 (`79.5%` SR Acc / `67.1%` OOD, `0-Reg · 0-EMA` from-scratch)** (by [@Zihan-Zoe](https://github.com/Zihan-Zoe)); **`GramReg-WAM`** hits **`52.7%` SR Acc (`50.0%` Hard @ `7.0 ms`)**, `LeWM + GramReg *` hits `37.6%` (`38.9%` Hard), plus Anti-Collapse Zoo **#16 `gramreg_kalman`** (by [@TPFLegionaire](https://github.com/TPFLegionaire)).
-- **`[2026-12-25]`** **[`JAM-Small`](docs/robo/jam/README.md)** — **`68.6%` SR Acc (`59.2%` OOD)** on `LatentBench-Robo` Track 1 (by [@Mengmouxu](https://github.com/Mengmouxu), [PR #2](https://github.com/WayneJin0918/LatentLab/pull/2)).
+- **`[2026-12-29]`** **[Heuristic Code-Policy Reference](docs/robo/heuristic_code_policy/README.md)** (`0-Demo · 0-Weights`, credit [@trinkle23897](https://trinkle23897.github.io/beating-neural-nets/)) — `79.0%` Track 1 SR & `95.8%` Track 2 GenSR (`N/A` on WM/Platonic; robotics as a JEPA probe, not end-form).
+- **`[2026-12-26]`** **[`LatentBench-Robo` Track 2 (Primary)](latentbench-robo/README.md)** released ([`v24`](benchmarks/v24_robo_platonic_action_primary.json)) — 20-model 3D generalization benchmark (`70%` Action + `30%` Platonic); `LeWAM` (`53.5`) & `DINO-WM *` (`51.2`) lead.
+- **`[2026-12-26]`** **[Score Submission & Verification Rules](docs/SUBMISSION_RULES.md)** — PR/Issue score submissions require full 3-seed logs (`42, 123, 2026`) + per-task raw JSON under `benchmarks/`.
+- **`[2026-12-26]`** **[`WAE`](docs/robo/wae/README.md) ([PR #4](https://github.com/WayneJin0918/LatentLab/pull/4))** & **`GramReg` ([PR #3](https://github.com/WayneJin0918/LatentLab/pull/3))** merged into Track 1 — `WAE` hits **#1 (`79.5%` SR, `0-Reg · 0-EMA`)** ([@Zihan-Zoe](https://github.com/Zihan-Zoe)); `GramReg-WAM` hits `52.7%` + Zoo #16 ([@TPFLegionaire](https://github.com/TPFLegionaire)).
+- **`[2026-12-25]`** **[`JAM-Small`](docs/robo/jam/README.md) ([PR #2](https://github.com/WayneJin0918/LatentLab/pull/2))** — `68.6%` SR (`59.2%` OOD) on `LatentBench-Robo` Track 1 ([@Mengmouxu](https://github.com/Mengmouxu)).
 
 <details>
 <summary><i>Earlier releases</i></summary>
 
 - **`[2026-12-24]`** **[`LatentBench-Robo`](latentbench-robo/README.md)** released — `LeWAM` (`45.2%`), `Flow-Diffusion` (`43.9%`), `DINO-WM` (`40.3%`), `LeWM` (`34.8%`), `LatentLab` (`25.4%`), `TD-MPC2` (`14.3%`).
-- **`[2026-12-24]`** Community fairness audit ([Issue #1](https://github.com/WayneJin0918/LatentLab/issues/1)): exact KL in [`rl_infra.py`](latentlab/infra/rl_infra.py) &amp; `HA-CALI` ablations.
+- **`[2026-12-24]`** Community fairness audit ([Issue #1](https://github.com/WayneJin0918/LatentLab/issues/1)): exact KL in [`rl_infra.py`](latentlab/infra/rl_infra.py) & `HA-CALI` ablations.
 - **`[2026-12-21]`** Open-sourced Pretrain / Latent-GRPO RL / Sparse MoE-JEPA scaling infra ([`latentlab/infra/`](latentlab/infra/)).
 - **`[2026-12-21]`** Released 15-method Anti-Collapse Zoo ([`anti_collapse_zoo.py`](latentlab/models/anti_collapse_zoo.py)).
-- **`[2026-12-21]`** Added Few-Step Reflow DiT &amp; `Qwen3.5-2B + JEV` (`43.4 → 63.9`, [`v15`](benchmarks/v15_fewstep_dit_and_qwen_jev_head.json)).
-- **`[2026-12-20]`** Launched 3-tier `Toy / Simple / Hard` suite &amp; `512×` parallel fleet JEPA ([`v14`](benchmarks/v14_latentbench_3tier_sim_and_hard.json)).
+- **`[2026-12-21]`** Added Few-Step Reflow DiT & `Qwen3.5-2B + JEV` (`43.4 → 63.9`, [`v15`](benchmarks/v15_fewstep_dit_and_qwen_jev_head.json)).
+- **`[2026-12-20]`** Launched 3-tier `Toy / Simple / Hard` suite & `512×` parallel fleet JEPA ([`v14`](benchmarks/v14_latentbench_3tier_sim_and_hard.json)).
 - **`[2026-12-19]`** Initial release of `LatentLab` (`HA-CALI`, `DualStreamJEPA`, `<3 ms` CUDA Graph CEM).
 
 </details>
-</div>
 
 <br />
 
@@ -116,6 +114,9 @@ Run any track via CLI: `latentbench --leaderboard --track robo | cua | gaming | 
 | **`Pretrained JEPA *`** | **DINO-WM `*` (`DINOv2`)** / **V-JEPA 2-AC `*`** | **`51.2` / `42.2`** | `77.8%` / `66.7%` | `37.5%` / `19.4%` | `29.2%` / `12.5%` | `23.2%` / `17.4%` | `47.1%` / `44.2%` |
 | **`Scratch JEPA / WAM`** | **LatentLab `*`** / **LeWAM-Scr** / **GramReg (`PR #3`)** / **WAE (`PR #4`)** | **`42.4` / `39.8` / `35.1` / `31.8`** | `39–69%` | `15–29%` | `19–25%` | `1–16%` | `37–42%` |
 | *`BC / VLM Refs`* | *Flow-Diff / MLP-BC (`BC`) · Qwen3.5 (`VLM`)* | *`35.7` / `35.5` · `25.7`* | *`56–83%`* | *`4–22%`* | ***`0.0%`*** | *N/A* | *`40–48%`* |
+| *`Code-Policy Ref`* | *[**Heuristic Code-Policy (`0-Demo · Non-Neural`)**](docs/robo/heuristic_code_policy/README.md)* | *`52.1` *(Ctrl/55)** | ***`91.7%`*** | ***`95.8%`*** | ***`100.0%`*** | *N/A* | *N/A* |
+
+> **Why Code-as-Policy Matters Here** *(credit: [Jiayi Weng / `@trinkle23897`](https://trinkle23897.github.io/beating-neural-nets/))*: Most endpoint robotics problems can indeed be solved at high SR with compact heuristic code (and we actively support using code to replace separately trained VLA/WAM policy heads). For **JEPA**, however, robotics in `LatentBench-Robo` is a **probing testbed** for world-model dynamics (`R²`, `Surprise`) and Platonic representation (`PlatVis`, `SemProbe`) — columns where a non-neural code policy is `N/A` — rather than JEPA's end-form.
 
 ---
 
@@ -139,6 +140,7 @@ Run any track via CLI: `latentbench --leaderboard --track robo | cua | gaming | 
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **`Specialist`** | **WAE (`Flow-Steer` · No Reg)** *(0-Reg, 0-EMA)* | `Scratch WAE-JEPA + 8KB Mem` | 97.2% | **65.0%** | **`79.5%`** | **`67.1%`** | `9.49 ms` *(6000 Ada)* | [PR #4](https://github.com/WayneJin0918/LatentLab/pull/4) · [Guide](docs/robo/wae/README.md) · [arXiv:2612.29977](https://arxiv.org/abs/2612.29977) |
 | **`Specialist`** | **WAE (`1-Shot` · No Reg)** *(0-Reg, 0-EMA)* | `Scratch WAE-JEPA + 8KB Mem` | **97.8%** | 64.4% | **`79.4%`** | **`67.1%`** | `5.26 ms` *(6000 Ada)* | [PR #4](https://github.com/WayneJin0918/LatentLab/pull/4) · [Guide](docs/robo/wae/README.md) |
+| *`Code-Policy Ref`* | *[**Heuristic Code-Policy (`0-Demo · 0-Weights`)**](docs/robo/heuristic_code_policy/README.md)* | *`Non-Neural CV + Servoing`* | *`86.7%`* | ***`72.8%`*** | ***`79.0%`*** | ***`77.9%`*** | ***`0.15 ms`*** *(CPU)* | [Guide](docs/robo/heuristic_code_policy/README.md) · [Credit: `@trinkle23897`](https://trinkle23897.github.io/beating-neural-nets/) |
 | **`Specialist`** | **JAM-Small (`DINOv3-S + SigLIP`)** *(RGB+Lang, 64-clip)* | `Pretrained WAM (JEPA+VISReg)` | 74.4% | 63.9% | **`68.6%`** | `59.2%` | `21.8 ms` | [Mengmouxu/JAM](https://github.com/Mengmouxu/JAM) · [PR #2](https://github.com/WayneJin0918/LatentLab/pull/2) · [arXiv:2612.10944](https://arxiv.org/abs/2612.10944) |
 | **`Specialist`** | **GramReg-WAM (`1-Step PRAG-Reflow`)** | `Scratch GramReg WAM` | 56.1% | 50.0% | **`52.7%`** | 44.2% | `7.00 ms` *(3090)* | [TPFLegionaire/jepa-gramre](https://github.com/TPFLegionaire/jepa-gramre) · [PR #3](https://github.com/WayneJin0918/LatentLab/pull/3) |
 | **`Specialist`** | **GramReg-WAM (`+PRAG-Steer MPC`)** | `Scratch GramReg WAM + MPC` | 57.2% | 48.3% | **`52.3%`** | 46.2% | `13.2 ms` *(3090)* | [TPFLegionaire/jepa-gramre](https://github.com/TPFLegionaire/jepa-gramre) · [PR #3](https://github.com/WayneJin0918/LatentLab/pull/3) |

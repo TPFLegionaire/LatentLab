@@ -1,0 +1,145 @@
+{
+  "benchmark": "LatentBench-Robo Primary (v3.1 Action-First Representation & Generalization)",
+  "track": "track2_robo_primary",
+  "method_family": "Heuristic Code-Policy (Zero-Demo Non-Neural)",
+  "provenance": "Zero-Train Non-Neural Code-Policy (Closed-Loop Visual Color Verification + Multilingual Keyword Parser; ZERO demo data, ZERO neural weights, ZERO privileged simulator state)",
+  "credit": "Inspired by Jiayi Weng (@trinkle23897), Beating Neural Nets with Code (https://trinkle23897.github.io/beating-neural-nets/)",
+  "code_size_bytes": 26462,
+  "hardware": {
+    "device": "CPU (zero GPU inference required)",
+    "elapsed_sec": 35.75,
+    "git_sha": "29e9e5e"
+  },
+  "seeds": [
+    42,
+    123,
+    2026
+  ],
+  "quick": false,
+  "summary": {
+    "heuristic_code_policy": {
+      "primary_score_mean": 52.08,
+      "primary_score_std": 0.0,
+      "primary_score_per_seed": [
+        52.08,
+        52.08,
+        52.08
+      ],
+      "control_ceiling_max": 55.0,
+      "id_sr_mean": 91.67,
+      "gen_sr_mean": 95.83,
+      "vis_shift_sr_mean": 87.5,
+      "sem_causal_sr_mean": 100.0,
+      "ttc_gain": 0.0,
+      "rollout_r2_h1_4": null,
+      "surprise_auroc_pct": null,
+      "platonic_vis_pct": null,
+      "sem_probe_pct": null,
+      "latency_ms": 0.0151
+    }
+  },
+  "tasks": {
+    "platonic_color_spectrum": {
+      "code": "P1",
+      "task_key": "platonic_color_spectrum",
+      "id_sr_per_seed": [
+        50.0,
+        50.0,
+        50.0
+      ],
+      "id_sr_mean": 50.0,
+      "gen_sr_per_seed": [
+        75.0,
+        75.0,
+        75.0
+      ],
+      "gen_sr_mean": 75.0,
+      "step_latency_ms": 0.0511
+    },
+    "platonic_object_transfer": {
+      "code": "P2",
+      "task_key": "platonic_object_transfer",
+      "id_sr_per_seed": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "id_sr_mean": 100.0,
+      "gen_sr_per_seed": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "gen_sr_mean": 100.0,
+      "step_latency_ms": 0.0085
+    },
+    "platonic_cross_lingual_peg": {
+      "code": "P3",
+      "task_key": "platonic_cross_lingual_peg",
+      "id_sr_per_seed": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "id_sr_mean": 100.0,
+      "gen_sr_per_seed": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "gen_sr_mean": 100.0,
+      "step_latency_ms": 0.0087
+    },
+    "platonic_cross_embodiment": {
+      "code": "P4",
+      "task_key": "platonic_cross_embodiment",
+      "id_sr_per_seed": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "id_sr_mean": 100.0,
+      "gen_sr_per_seed": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "gen_sr_mean": 100.0,
+      "step_latency_ms": 0.007
+    },
+    "platonic_cross_viewpoint": {
+      "code": "P5",
+      "task_key": "platonic_cross_viewpoint",
+      "id_sr_per_seed": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "id_sr_mean": 100.0,
+      "gen_sr_per_seed": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "gen_sr_mean": 100.0,
+      "step_latency_ms": 0.0073
+    },
+    "platonic_causal_door": {
+      "code": "P6",
+      "task_key": "platonic_causal_door",
+      "id_sr_per_seed": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "id_sr_mean": 100.0,
+      "gen_sr_per_seed": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "gen_sr_mean": 100.0,
+      "step_latency_ms": 0.0079
+    }
+  }
+}

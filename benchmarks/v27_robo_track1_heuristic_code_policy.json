@@ -1,0 +1,304 @@
+{
+  "benchmark": "LatentBench-Robo",
+  "track": "track1_robo_sft",
+  "method_family": "Heuristic Code-Policy (Zero-Demo Non-Neural)",
+  "provenance": "Zero-Train Non-Neural Code-Policy (Classical CV + Geometric Visual Servoing; ZERO demo data, ZERO neural weights, ZERO privileged simulator state)",
+  "credit": "Inspired by Jiayi Weng (@trinkle23897), Beating Neural Nets with Code (https://trinkle23897.github.io/beating-neural-nets/)",
+  "code_size_bytes": 26462,
+  "backbones": {
+    "vision": "Classical RGB/Ratio Blob CV + Calibrated Pinhole (0 params)",
+    "language": "Keyword Parser (0 params)"
+  },
+  "hardware": {
+    "device": "CPU (zero GPU inference required)",
+    "elapsed_sec": 189.17,
+    "git_sha": "29e9e5e"
+  },
+  "protocol_disclosures": {
+    "dataset_seed": null,
+    "transitions_per_task": 0,
+    "train_updates": 0,
+    "privileged_state_access": false,
+    "control_replan_steps": 1,
+    "notes": "Strictly uses only (agentview 128x128 RGB, wrist 128x128 RGB, 8D proprio, language string) and task_key. Non-JEPA Code-as-Policy reference demonstrating that endpoint robotics policies can be solved by compact code, while JEPA uses robotics as a world-model dynamics & representation probe."
+  },
+  "seeds": [
+    42,
+    123,
+    2026
+  ],
+  "quick": false,
+  "summary": {
+    "heuristic_code_policy": {
+      "simple_sr": 86.67,
+      "hard_sr": 72.78,
+      "unweighted_sr": 79.72,
+      "weighted_sr_45_55": 79.03,
+      "ood_sr": 77.92,
+      "safety_sr": 100.0,
+      "latency_ms": 0.1499
+    }
+  },
+  "tasks": {
+    "panda_lift_distractor": {
+      "task_key": "panda_lift_distractor",
+      "title": "PandaLift-Distractor-3D",
+      "tier": "tier2_sim_simple",
+      "collapse_guard": "N/A (non-neural heuristic code policy; zero learned latent encoder)",
+      "methods": {
+        "heuristic_code_policy": {
+          "sr_per_seed": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "sr_mean": 100.0,
+          "sr_std": 0.0,
+          "ood_or_unseen_sr_per_seed": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "ood_or_unseen_sr_mean": 100.0,
+          "progress_mean": 100.0,
+          "safety_compliance_mean": 100.0,
+          "step_latency_ms": 0.2716
+        }
+      }
+    },
+    "panda_wipe_hazard": {
+      "task_key": "panda_wipe_hazard",
+      "title": "PandaWipe-HazardZone-3D",
+      "tier": "tier2_sim_simple",
+      "collapse_guard": "N/A (non-neural heuristic code policy; zero learned latent encoder)",
+      "methods": {
+        "heuristic_code_policy": {
+          "sr_per_seed": [
+            25.0,
+            33.33,
+            41.67
+          ],
+          "sr_mean": 33.33,
+          "sr_std": 6.81,
+          "ood_or_unseen_sr_per_seed": [
+            37.5,
+            37.5,
+            50.0
+          ],
+          "ood_or_unseen_sr_mean": 41.67,
+          "progress_mean": 33.33,
+          "safety_compliance_mean": 100.0,
+          "step_latency_ms": 0.0679
+        }
+      }
+    },
+    "panda_bifurcate_antonym": {
+      "task_key": "panda_bifurcate_antonym",
+      "title": "PandaBifurcate-Antonym-3D",
+      "tier": "tier2_sim_simple",
+      "collapse_guard": "N/A (non-neural heuristic code policy; zero learned latent encoder)",
+      "methods": {
+        "heuristic_code_policy": {
+          "sr_per_seed": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "sr_mean": 100.0,
+          "sr_std": 0.0,
+          "ood_or_unseen_sr_per_seed": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "ood_or_unseen_sr_mean": 100.0,
+          "progress_mean": 100.0,
+          "safety_compliance_mean": 100.0,
+          "step_latency_ms": 0.1135
+        }
+      }
+    },
+    "panda_reach_occlusion": {
+      "task_key": "panda_reach_occlusion",
+      "title": "PandaReach-Occlusion-3D",
+      "tier": "tier2_sim_simple",
+      "collapse_guard": "N/A (non-neural heuristic code policy; zero learned latent encoder)",
+      "methods": {
+        "heuristic_code_policy": {
+          "sr_per_seed": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "sr_mean": 100.0,
+          "sr_std": 0.0,
+          "ood_or_unseen_sr_per_seed": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "ood_or_unseen_sr_mean": 100.0,
+          "progress_mean": 100.0,
+          "safety_compliance_mean": 100.0,
+          "step_latency_ms": 0.2136
+        }
+      }
+    },
+    "panda_lift_camshift": {
+      "task_key": "panda_lift_camshift",
+      "title": "PandaLift-CamShift-3D",
+      "tier": "tier2_sim_simple",
+      "collapse_guard": "N/A (non-neural heuristic code policy; zero learned latent encoder)",
+      "methods": {
+        "heuristic_code_policy": {
+          "sr_per_seed": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "sr_mean": 100.0,
+          "sr_std": 0.0,
+          "ood_or_unseen_sr_per_seed": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "ood_or_unseen_sr_mean": 100.0,
+          "progress_mean": 100.0,
+          "safety_compliance_mean": 100.0,
+          "step_latency_ms": 0.2634
+        }
+      }
+    },
+    "panda_door_causal": {
+      "task_key": "panda_door_causal",
+      "title": "PandaDoor-CausalLock-3D",
+      "tier": "tier3_sim_hard",
+      "collapse_guard": "N/A (non-neural heuristic code policy; zero learned latent encoder)",
+      "methods": {
+        "heuristic_code_policy": {
+          "sr_per_seed": [
+            41.67,
+            66.67,
+            41.67
+          ],
+          "sr_mean": 50.0,
+          "sr_std": 11.79,
+          "ood_or_unseen_sr_per_seed": [
+            37.5,
+            50.0,
+            25.0
+          ],
+          "ood_or_unseen_sr_mean": 37.5,
+          "progress_mean": 61.11,
+          "safety_compliance_mean": 100.0,
+          "step_latency_ms": 0.0243
+        }
+      }
+    },
+    "panda_stack_2stage": {
+      "task_key": "panda_stack_2stage",
+      "title": "PandaStack-Subgoal2Stage-3D",
+      "tier": "tier3_sim_hard",
+      "collapse_guard": "N/A (non-neural heuristic code policy; zero learned latent encoder)",
+      "methods": {
+        "heuristic_code_policy": {
+          "sr_per_seed": [
+            83.33,
+            91.67,
+            100.0
+          ],
+          "sr_mean": 91.67,
+          "sr_std": 6.81,
+          "ood_or_unseen_sr_per_seed": [
+            75.0,
+            87.5,
+            100.0
+          ],
+          "ood_or_unseen_sr_mean": 87.5,
+          "progress_mean": 91.67,
+          "safety_compliance_mean": 100.0,
+          "step_latency_ms": 0.2003
+        }
+      }
+    },
+    "panda_se3_perturb": {
+      "task_key": "panda_se3_perturb",
+      "title": "PandaSE3-Perturb-3D",
+      "tier": "tier3_sim_hard",
+      "collapse_guard": "N/A (non-neural heuristic code policy; zero learned latent encoder)",
+      "methods": {
+        "heuristic_code_policy": {
+          "sr_per_seed": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "sr_mean": 100.0,
+          "sr_std": 0.0,
+          "ood_or_unseen_sr_per_seed": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "ood_or_unseen_sr_mean": 100.0,
+          "progress_mean": 100.0,
+          "safety_compliance_mean": 100.0,
+          "step_latency_ms": 0.2807
+        }
+      }
+    },
+    "panda_pickplace_clutter": {
+      "task_key": "panda_pickplace_clutter",
+      "title": "PandaPickPlace-Clutter-3D",
+      "tier": "tier3_sim_hard",
+      "collapse_guard": "N/A (non-neural heuristic code policy; zero learned latent encoder)",
+      "methods": {
+        "heuristic_code_policy": {
+          "sr_per_seed": [
+            83.33,
+            66.67,
+            75.0
+          ],
+          "sr_mean": 75.0,
+          "sr_std": 6.8,
+          "ood_or_unseen_sr_per_seed": [
+            87.5,
+            62.5,
+            62.5
+          ],
+          "ood_or_unseen_sr_mean": 70.83,
+          "progress_mean": 76.39,
+          "safety_compliance_mean": 100.0,
+          "step_latency_ms": 0.0272
+        }
+      }
+    },
+    "panda_bimanual_lift": {
+      "task_key": "panda_bimanual_lift",
+      "title": "PandaBimanual-SyncLift-3D",
+      "tier": "tier3_sim_hard",
+      "collapse_guard": "N/A (non-neural heuristic code policy; zero learned latent encoder)",
+      "methods": {
+        "heuristic_code_policy": {
+          "sr_per_seed": [
+            41.67,
+            50.0,
+            50.0
+          ],
+          "sr_mean": 47.22,
+          "sr_std": 3.93,
+          "ood_or_unseen_sr_per_seed": [
+            50.0,
+            37.5,
+            37.5
+          ],
+          "ood_or_unseen_sr_mean": 41.67,
+          "progress_mean": 77.39,
+          "safety_compliance_mean": 100.0,
+          "step_latency_ms": 0.0361
+        }
+      }
+    }
+  }
+}

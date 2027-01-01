@@ -1,0 +1,33 @@
+# LatentBench-Robo Track 1 — Zero-Demo Heuristic Code-Policy (3 seeds: [42, 123, 2026])
+# git_sha=29e9e5e | python=3.10.20 | policy_bytes=26462
+[Track1 | panda_lift_distractor    | seed=  42] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_lift_distractor    | seed= 123] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_lift_distractor    | seed=2026] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_wipe_hazard        | seed=  42] clean= 25.0% ood= 37.5% safe=100.0%
+[Track1 | panda_wipe_hazard        | seed= 123] clean= 33.3% ood= 37.5% safe=100.0%
+[Track1 | panda_wipe_hazard        | seed=2026] clean= 41.7% ood= 50.0% safe=100.0%
+[Track1 | panda_bifurcate_antonym  | seed=  42] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_bifurcate_antonym  | seed= 123] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_bifurcate_antonym  | seed=2026] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_reach_occlusion    | seed=  42] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_reach_occlusion    | seed= 123] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_reach_occlusion    | seed=2026] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_lift_camshift      | seed=  42] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_lift_camshift      | seed= 123] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_lift_camshift      | seed=2026] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_door_causal        | seed=  42] clean= 41.7% ood= 37.5% safe=100.0%
+[Track1 | panda_door_causal        | seed= 123] clean= 66.7% ood= 50.0% safe=100.0%
+[Track1 | panda_door_causal        | seed=2026] clean= 41.7% ood= 25.0% safe=100.0%
+[Track1 | panda_stack_2stage       | seed=  42] clean= 83.3% ood= 75.0% safe=100.0%
+[Track1 | panda_stack_2stage       | seed= 123] clean= 91.7% ood= 87.5% safe=100.0%
+[Track1 | panda_stack_2stage       | seed=2026] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_se3_perturb        | seed=  42] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_se3_perturb        | seed= 123] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_se3_perturb        | seed=2026] clean=100.0% ood=100.0% safe=100.0%
+[Track1 | panda_pickplace_clutter  | seed=  42] clean= 83.3% ood= 87.5% safe=100.0%
+[Track1 | panda_pickplace_clutter  | seed= 123] clean= 66.7% ood= 62.5% safe=100.0%
+[Track1 | panda_pickplace_clutter  | seed=2026] clean= 75.0% ood= 62.5% safe=100.0%
+[Track1 | panda_bimanual_lift      | seed=  42] clean= 41.7% ood= 50.0% safe=100.0%
+[Track1 | panda_bimanual_lift      | seed= 123] clean= 50.0% ood= 37.5% safe=100.0%
+[Track1 | panda_bimanual_lift      | seed=2026] clean= 50.0% ood= 37.5% safe=100.0%
+TRACK1 OVERALL: Simple=86.67% | Hard=72.78% | Weighted_45_55=79.03% | OOD=77.92% | Safe=100.00% | Latency=0.1499ms | Elapsed=189.17s

@@ -37,12 +37,11 @@
 
 ## 最新动态 (News)
 
-<div style="max-height: 230px; overflow-y: auto; border: 1px solid #d0d7de; border-radius: 8px; padding: 10px 14px;">
-
-- **`[2026-12-26]`** **`LatentBench-Robo Primary：动作优先 · 表征与泛化主榜` 正式上线（[`v24` JSON](benchmarks/v24_robo_platonic_action_primary.json)）**：基于 *The Platonic Representation Hypothesis*（[arXiv:2405.07987](https://arxiv.org/abs/2405.07987)）构建纯 3D MuJoCo 高层语义控制任务（`P1–P6`），以 **70% 具身动作控制与多步展开动力学 + 30% 无本体柏拉图表征** 为综合主分。20 模型 × 3 种子实测中，**`LeWAM (DINOv2 · Flow Noise-Steer)`（`53.5`、`GenSR 41.7%`、`R² 25.3%`）** 登顶 **#1**，领先 **`DINO-WM *`（`51.2`）**、**`JAM-Small`（`46.1`，柏拉图表征 `49.8%` / `SemProbe 80.6%` 第一）**、纯从头 **`LatentLab HA-CALI *`（`42.4`，`TTC +20.8%`）**、**`V-JEPA 2-AC *`（`42.2`）** 与 **`LeWAM-Scratch`（`39.8`）**；全部反应式 BC 基线在语义与因果偏移上均跌至 `0.0%`。
-- **`[2026-12-26]`** **社区自报分数与复核规范上线（[`docs/SUBMISSION_RULES.md`](docs/SUBMISSION_RULES.md)）**：为保障榜单公开透明且便于独立核验（Verify），大家在 PR / Issue 中自行汇报分数时，**必须**按规范同步提交 **(1) 完整 3-Seed 运行日志（Logs）**（含完整命令、git commit、硬件型号与 `CollapseGuard` 输出）及 **(2) `benchmarks/` 下逐任务/逐种子细节 JSON**（含来源与 4-Lock 协议披露）。
-- **`[2026-12-26]`** **`LatentBench-Robo` Track 1 更新（`15` 模型）— 合入 [PR #4 `WAE`](https://github.com/WayneJin0918/LatentLab/pull/4) 与 [PR #3 `GramReg`](https://github.com/WayneJin0918/LatentLab/pull/3)**：**[`WAE (Flow-Steer)`](docs/robo/wae/README.md)** 刷新 **#1（`79.5%` SR Acc / `67.1%` OOD，纯从头 `0-Reg · 0-EMA`）**（贡献者 [@Zihan-Zoe](https://github.com/Zihan-Zoe)）；**`GramReg-WAM`** 达 **`52.7%` SR Acc（`Hard 50.0%` @ `7.0 ms`）**、`LeWM + GramReg *` 达 `37.6%`（`Hard 38.9%`），并新增防坍缩第 **16** 号方案 `gramreg_kalman`（贡献者 [@TPFLegionaire](https://github.com/TPFLegionaire)）。
-- **`[2026-12-25]`** **[`JAM-Small`](docs/robo/jam/README.md)** — `LatentBench-Robo` Track 1 **`68.6%` SR Acc（`59.2%` OOD）**（贡献者 [@Mengmouxu](https://github.com/Mengmouxu)，[PR #2](https://github.com/WayneJin0918/LatentLab/pull/2)）。
+- **`[2026-12-29]`** **[零演示启发式代码策略参考线](docs/robo/heuristic_code_policy/README.md)**（`0-Demo · 0-Weights`，致谢 [@trinkle23897](https://trinkle23897.github.io/beating-neural-nets/)）— Track 1 `79.0%` SR、Track 2 `95.8%` GenSR（WM/柏拉图项 `N/A`；Robo 对 JEPA 是表征探针而非终极形态）。
+- **`[2026-12-26]`** **[`LatentBench-Robo` Track 2 主榜](latentbench-robo/README_ZH.md)** 上线（[`v24`](benchmarks/v24_robo_platonic_action_primary.json)）— 20 模型 3D 表征与泛化评测（`70%` 动作 + `30%` 柏拉图表征），`LeWAM`（`53.5`）与 `DINO-WM *`（`51.2`）领跑。
+- **`[2026-12-26]`** **[自报分数与复核规范](docs/SUBMISSION_RULES.md)** — PR/Issue 提分需附完整 3-Seed 运行日志（`42, 123, 2026`）与 `benchmarks/` 逐任务明细 JSON。
+- **`[2026-12-26]`** **[`WAE`](docs/robo/wae/README.md)（[PR #4](https://github.com/WayneJin0918/LatentLab/pull/4)）** 与 **`GramReg`（[PR #3](https://github.com/WayneJin0918/LatentLab/pull/3)）** 合入 Track 1 — `WAE` 登顶 **#1（`79.5%` SR，`0-Reg · 0-EMA`）**（[@Zihan-Zoe](https://github.com/Zihan-Zoe)）；`GramReg-WAM` 达 `52.7%` + Zoo #16（[@TPFLegionaire](https://github.com/TPFLegionaire)）。
+- **`[2026-12-25]`** **[`JAM-Small`](docs/robo/jam/README.md)（[PR #2](https://github.com/WayneJin0918/LatentLab/pull/2)）** — `LatentBench-Robo` Track 1 `68.6%` SR（`59.2%` OOD）（[@Mengmouxu](https://github.com/Mengmouxu)）。
 
 <details>
 <summary><i>更早版本动态</i></summary>
@@ -56,7 +55,6 @@
 - **`[2026-12-19]`** 首次开源 `LatentLab`（`HA-CALI`、`DualStreamJEPA`、`<3 ms` CUDA Graph CEM）。
 
 </details>
-</div>
 
 <br />
 
@@ -116,6 +114,9 @@ latentbench --leaderboard --track robo           # 查看 Track 2（主榜）+ T
 | **`预训练 JEPA *`** | **DINO-WM `*` (`DINOv2`)** / **V-JEPA 2-AC `*`** | **`51.2` / `42.2`** | `77.8%` / `66.7%` | `37.5%` / `19.4%` | `29.2%` / `12.5%` | `23.2%` / `17.4%` | `47.1%` / `44.2%` |
 | **`从头 JEPA/WAM`** | **LatentLab `*`** / **LeWAM-Scr** / **GramReg (`PR #3`)** / **WAE (`PR #4`)** | **`42.4` / `39.8` / `35.1` / `31.8`** | `39–69%` | `15–29%` | `19–25%` | `1–16%` | `37–42%` |
 | *`BC / VLM 参考`* | *Flow-Diff / MLP-BC (`BC`) · Qwen3.5 (`VLM`)* | *`35.7` / `35.5` · `25.7`* | *`56–83%`* | *`4–22%`* | ***`0.0%`*** | *N/A* | *`40–48%`* |
+| *`代码策略参考`* | *[**Heuristic Code-Policy (`零演示 · 非神经`)**](docs/robo/heuristic_code_policy/README.md)* | *`52.1` *(控制/55)** | ***`91.7%`*** | ***`95.8%`*** | ***`100.0%`*** | *N/A* | *N/A* |
+
+> **为什么加入代码策略参考线** *(致谢 [Jiayi Weng / `@trinkle23897`](https://trinkle23897.github.io/beating-neural-nets/))*: 大部分具身机器人问题到终端确实可以通过轻量启发式代码高成功率解决，**我们支持用 Code 解决大部分 Policy 问题去取代单独训练的 VLA / WAM Policy**；但对于 **JEPA** 而言，Robo 只是检验世界模型多步动力学（`R²` / `意外`）与柏拉图表征（`无本体Plat` / `语义探针`）的 **Probing（探针）** 而非终极形式——代码策略在这些世界模型表征维度上为 `N/A`。
 
 ---
 
@@ -139,6 +140,7 @@ latentbench --leaderboard --track robo           # 查看 Track 2（主榜）+ T
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **`Specialist`** | **WAE（`Flow-Steer` · 无正则）** *(0-Reg, 0-EMA)* | `从头 WAE-JEPA + 8KB 记忆` | 97.2% | **65.0%** | **`79.5%`** | **`67.1%`** | `9.49 ms` *(6000 Ada)* | [PR #4](https://github.com/WayneJin0918/LatentLab/pull/4) · [指南](docs/robo/wae/README.md) · [arXiv:2612.29977](https://arxiv.org/abs/2612.29977) |
 | **`Specialist`** | **WAE（`1-Shot` · 无正则）** *(0-Reg, 0-EMA)* | `从头 WAE-JEPA + 8KB 记忆` | **97.8%** | 64.4% | **`79.4%`** | **`67.1%`** | `5.26 ms` *(6000 Ada)* | [PR #4](https://github.com/WayneJin0918/LatentLab/pull/4) · [指南](docs/robo/wae/README.md) |
+| *`代码策略参考`* | *[**Heuristic Code-Policy (`零演示 · 零权重`)**](docs/robo/heuristic_code_policy/README.md)* | *`非神经 CV + 几何伺服`* | *`86.7%`* | ***`72.8%`*** | ***`79.0%`*** | ***`77.9%`*** | ***`0.15 ms`*** *(CPU)* | [指南](docs/robo/heuristic_code_policy/README.md) · [致谢 `@trinkle23897`](https://trinkle23897.github.io/beating-neural-nets/) |
 | **`Specialist`** | **JAM-Small（`DINOv3-S + SigLIP`）** *(纯视觉+语言, 64-clip)* | `预训练 WAM (JEPA+VISReg)` | 74.4% | 63.9% | **`68.6%`** | `59.2%` | `21.8 ms` | [Mengmouxu/JAM](https://github.com/Mengmouxu/JAM) · [PR #2](https://github.com/WayneJin0918/LatentLab/pull/2) · [arXiv:2612.10944](https://arxiv.org/abs/2612.10944) |
 | **`Specialist`** | **GramReg-WAM（`1-Step PRAG-Reflow`）** | `从头 GramReg WAM` | 56.1% | 50.0% | **`52.7%`** | 44.2% | `7.00 ms` *(3090)* | [TPFLegionaire/jepa-gramre](https://github.com/TPFLegionaire/jepa-gramre) · [PR #3](https://github.com/WayneJin0918/LatentLab/pull/3) |
 | **`Specialist`** | **GramReg-WAM（`+PRAG-Steer MPC`）** | `从头 GramReg WAM + MPC` | 57.2% | 48.3% | **`52.3%`** | 46.2% | `13.2 ms` *(3090)* | [TPFLegionaire/jepa-gramre](https://github.com/TPFLegionaire/jepa-gramre) · [PR #3](https://github.com/WayneJin0918/LatentLab/pull/3) |

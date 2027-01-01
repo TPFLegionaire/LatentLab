@@ -25,6 +25,7 @@
 | 分组 | 方法 | **`Primary`** | `ID-SR%` | `GenSR%` | `语义/因果%` | `TTC` | `R²(H1→4)%` | `意外%` | `无本体Plat%` | `语义探针%` |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`预训练 WAM`** | **LeWAM（`DINOv2 · Flow Noise-Steer`）** | **`53.5 ± 1.4`** | **`80.5%`** | **`41.7%`** | **`29.2%`** | `+5.5%` | **`25.3%`** *(34→17)* | `99.5%` | `47.2%` | `66.7%` |
+| *`代码策略参考`* | *[**Heuristic Code-Policy（`零演示 · 非神经`）**](../docs/robo/heuristic_code_policy/README.md)* | *`52.1 ± 0.0` *(控制/55)** | ***`91.7%`*** | ***`95.8%`*** | ***`100.0%`*** | *`+0.0%`* | *N/A* | *N/A* | *N/A* | *N/A* |
 | **`预训练 JEPA *`** | **DINO-WM `*`（`DINOv2-S CEM`）** | **`51.2 ± 1.3`** | `77.8%` | `37.5%` | **`29.2%`** | `+1.4%` | `23.2%` *(33→14)* | **`99.6%`** | `47.1%` | `66.7%` |
 | **`预训练 WAM`** | **JAM-Small（`PR #2 · DINOv3+SigLIP`, 零本体）** | **`46.1 ± 2.9`** | `72.2%` | `20.8%` | `18.8%` | `+7.0%` | `24.4%` *(**36**→15)* | `96.1%` | **`49.8%`** | **`80.6%`** |
 | **`从头 JEPA *`** | **LatentLab（`HA-CALI + OpenJev *`）** | **`42.4 ± 2.8`** | `69.4%` | `29.2%` | `25.0%` | **`+20.8%`** | `15.9%` *(24→6)* | `65.0%` | `38.6%` | `63.4%` |
@@ -57,7 +58,8 @@
 
 - **动作优先下 `LeWAM` 全场登顶（`53.5` #1）**：同为 `DINOv2-S` 底座，**`LeWAM (+Flow Noise-Steer)`（`53.5`、`GenSR 41.7%`、`R² 25.3%`）** 在全部核心指标上超越纯 CEM 的 **`DINO-WM *`（`51.2`、`37.5%`、`23.2%`）**；从头训练对照组中，**`LeWAM-Scratch`（`39.8`）** 同样大幅领先纯 CEM **`LeWM *`（`28.6`）** **`+11.2`** 分。
 - **综合权重消除预训练底座虚高**：在 `70% Action + 30% Platonic` 标尺下，单步冻结 **`V-JEPA 2-AC *`（`42.2`、`GenSR 19.4%`）** 回归合理中上位置，位于 `LeWAM (53.5)`、`DINO-WM * (51.2)`、`JAM-Small (46.1)` 与纯从头 **`LatentLab HA-CALI *`（`42.4`、`TTC +20.8%` 全场第一）** 之后；**`JAM-Small`** 以零本体拿下无本体柏拉图表征（`49.8%` / `SemProbe 80.6%`）与 `H=1` 物理保真（`35.9%`）双第一。
-- **动作动力学与柏拉图表征双轮驱动（`r = +0.64` / `r = +0.49`）**：4 组反应式 BC 在源域表现强劲（`ID 69–83%`），但在语义与因果偏移（`P2/P6`）上全线跌至 **`0.0%`**；`P3`（英→中/法）与 `P4`（`Panda→UR5e`）保持 `0.0%` 开放社区前沿。
+- **动作动力学与柏拉图表征双轮驱动（`r = +0.64` / `r = +0.49`）**：4 组反应式 BC 在源域表现强劲（`ID 69–83%`），但在语义与因果偏移（`P2/P6`）上全线跌至 **`0.0%`**；`P3`（英→中/法）与 `P4`（`Panda→UR5e`）在神经网络组保持 `0.0%` 开放前沿。
+- **启发式代码策略 vs. JEPA 探针定位** *(致谢 [Jiayi Weng / `@trinkle23897`](https://trinkle23897.github.io/beating-neural-nets/))*: 零演示非神经 [`Heuristic Code-Policy`](../docs/robo/heuristic_code_policy/README.md) 取得 **`91.7%` ID-SR、`95.8%` 零样本 GenSR 与 `100.0%` 语义/因果泛化**（控制项 `52.1 / 55.0` @ `0.015 ms` CPU），但世界模型动力学与柏拉图表征项均为 **`N/A`**——印证了**大部分具身问题到终端确实可用启发式代码解决，我们支持用 Code 取代单独训练的 VLA / WAM Policy；而对 JEPA 来说，Robo 只是 Probing（探针）而非终极形式**。
 
 ---
 
@@ -75,6 +77,7 @@
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **`Specialist`** | **WAE（`Flow-Steer` · 无正则）** *(0-Reg, 0-EMA)* | `从头 WAE-JEPA + 8KB 记忆` | 97.2% | **65.0%** | **`79.5%`** | **`67.1%`** | `9.49 ms` *(6000 Ada)* | [PR #4](https://github.com/WayneJin0918/LatentLab/pull/4) · [指南](../docs/robo/wae/README.md) · [arXiv:2612.29977](https://arxiv.org/abs/2612.29977) |
 | **`Specialist`** | **WAE（`1-Shot` · 无正则）** *(0-Reg, 0-EMA)* | `从头 WAE-JEPA + 8KB 记忆` | **97.8%** | 64.4% | **`79.4%`** | **`67.1%`** | `5.26 ms` *(6000 Ada)* | [PR #4](https://github.com/WayneJin0918/LatentLab/pull/4) · [指南](../docs/robo/wae/README.md) |
+| *`代码策略参考`* | *[**Heuristic Code-Policy（`零演示 · 零权重`）**](../docs/robo/heuristic_code_policy/README.md)* | *`非神经 CV + 几何伺服`* | *`86.7%`* | ***`72.8%`*** | ***`79.0%`*** | ***`77.9%`*** | ***`0.15 ms`*** *(CPU)* | [指南](../docs/robo/heuristic_code_policy/README.md) · [致谢 `@trinkle23897`](https://trinkle23897.github.io/beating-neural-nets/) |
 | **`Specialist`** | **JAM-Small（`DINOv3-S + SigLIP`）** *(纯视觉+语言, 64-clip)* | `预训练 WAM (JEPA+VISReg)` | 74.4% | 63.9% | **`68.6%`** | `59.2%` | `21.8 ms` | [Mengmouxu/JAM](https://github.com/Mengmouxu/JAM) · [PR #2](https://github.com/WayneJin0918/LatentLab/pull/2) · [指南](../docs/robo/jam/README.md) |
 | **`Specialist`** | **GramReg-WAM（`1-Step PRAG-Reflow`）** | `从头 GramReg WAM` | 56.1% | 50.0% | **`52.7%`** | 44.2% | `7.00 ms` *(3090)* | [TPFLegionaire/jepa-gramre](https://github.com/TPFLegionaire/jepa-gramre) · [PR #3](https://github.com/WayneJin0918/LatentLab/pull/3) |
 | **`Specialist`** | **GramReg-WAM（`+PRAG-Steer MPC`）** | `从头 GramReg WAM + MPC` | 57.2% | 48.3% | **`52.3%`** | 46.2% | `13.2 ms` *(3090)* | [TPFLegionaire/jepa-gramre](https://github.com/TPFLegionaire/jepa-gramre) · [PR #3](https://github.com/WayneJin0918/LatentLab/pull/3) |
@@ -96,6 +99,7 @@
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `Specialist` | **WAE（`Flow-Steer` · PR #4）** | **100.0** | **88.9** | **100.0** *(未见 42%)* | **100.0** | 97.2 | 41.7 | **80.6** | 94.4 | 63.9 | 44.4 |
 | `Specialist` | **WAE（`1-Shot` · PR #4）** | **100.0** | **88.9** | **100.0** | **100.0** | **100.0** | 41.7 | 77.8 | 94.4 | 66.7 | 41.7 |
+| *`代码策略`* | *[**Heuristic Code-Policy（`零演示`）**](../docs/robo/heuristic_code_policy/README.md)* | ***100.0*** | *33.3* | ***100.0*** *(未见 100%)* | ***100.0*** | ***100.0*** | *50.0* | ***91.7*** | ***100.0*** | ***75.0*** | *47.2* |
 | `Specialist` | **JAM-Small（`DINOv3-S + SigLIP` · PR #2）** | 52.8 | 86.1 | **100.0** *(未见 83%)* | 69.4 | 63.9 | 63.9 | 41.7 | **97.2** | 61.1 | **55.6** |
 | `Specialist` | **GramReg-WAM（`PRAG-Reflow` · PR #3）** | 69.4 | 72.2 | **100.0** | 19.4 | 19.4 | 27.8 | 50.0 | 66.7 | **75.0** | 30.6 |
 | `Specialist` | **GramReg-WAM（`+PRAG-Steer` · PR #3）** | 69.4 | 72.2 | **100.0** | 25.0 | 19.4 | 25.0 | 47.2 | 63.9 | 72.2 | 33.3 |

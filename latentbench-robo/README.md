@@ -25,6 +25,7 @@
 | Group | Method | **`Primary`** | `ID-SR%` | `GenSR%` | `Sem/Caus%` | `TTC` | `R²(H1→4)%` | `Surprise%` | `PlatVis%` | `SemProbe%` |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`Pretrained WAM`** | **LeWAM (`DINOv2 · Flow Noise-Steer`)** | **`53.5 ± 1.4`** | **`80.5%`** | **`41.7%`** | **`29.2%`** | `+5.5%` | **`25.3%`** *(34→17)* | `99.5%` | `47.2%` | `66.7%` |
+| *`Code-Policy Ref`* | *[**Heuristic Code-Policy (`0-Demo · Non-Neural`)**](../docs/robo/heuristic_code_policy/README.md)* | *`52.1 ± 0.0` *(Ctrl/55)** | ***`91.7%`*** | ***`95.8%`*** | ***`100.0%`*** | *`+0.0%`* | *N/A* | *N/A* | *N/A* | *N/A* |
 | **`Pretrained JEPA *`** | **DINO-WM `*` (`DINOv2-S CEM`)** | **`51.2 ± 1.3`** | `77.8%` | `37.5%` | **`29.2%`** | `+1.4%` | `23.2%` *(33→14)* | **`99.6%`** | `47.1%` | `66.7%` |
 | **`Pretrained WAM`** | **JAM-Small (`PR #2 · DINOv3+SigLIP`, 0-Pr)** | **`46.1 ± 2.9`** | `72.2%` | `20.8%` | `18.8%` | `+7.0%` | `24.4%` *(**36**→15)* | `96.1%` | **`49.8%`** | **`80.6%`** |
 | **`Scratch JEPA *`** | **LatentLab (`HA-CALI + OpenJev *`)** | **`42.4 ± 2.8`** | `69.4%` | `29.2%` | `25.0%` | **`+20.8%`** | `15.9%` *(24→6)* | `65.0%` | `38.6%` | `63.4%` |
@@ -57,7 +58,8 @@
 
 - **Action-First + Flow-Steering Wins (`LeWAM 53.5` #1)**: On the exact same `DINOv2-S` backbone, **`LeWAM (+Flow Noise-Steer)` (`53.5`, `GenSR 41.7%`, `R² 25.3%`)** beats **`DINO-WM *` (`51.2`, `37.5%`, `23.2%`)** across every metric; from scratch, **`LeWAM-Scratch` (`39.8`)** beats pure-CEM **`LeWM *` (`28.6`)** by **`+11.2` points**.
 - **Balanced Ranking — No More Inflated Frozen Backbones**: Under `70% Action + 30% Platonic`, 1-step frozen **`V-JEPA 2-AC *` (`42.2`, `GenSR 19.4%`)** sits honestly behind `LeWAM (53.5)`, `DINO-WM * (51.2)`, `JAM-Small (46.1)`, and 100% from-scratch **`LatentLab HA-CALI *` (`42.4`, `TTC +20.8%` #1)**, while **`JAM-Small`** leads proprio-free Platonic representation (`49.8%` / `SemProbe 80.6%`) and `H=1` physics fidelity (`35.9%`).
-- **Action Dynamics + Platonic Convergence Drive Generalization (`r = +0.64` / `r = +0.49`)**: All reactive BC policies (`Flow-Diff / MLP / ACT / DDPM`) achieve strong `ID-SR` (`69–83%`) yet plunge to **`0.0%` on Semantic &amp; Causal Shift (`P2/P6`)**; `P3 (En→Zh/Fr)` and `P4 (Panda→UR5e)` remain `0.0%` open community frontiers.
+- **Action Dynamics + Platonic Convergence Drive Generalization (`r = +0.64` / `r = +0.49`)**: All reactive BC policies (`Flow-Diff / MLP / ACT / DDPM`) achieve strong `ID-SR` (`69–83%`) yet plunge to **`0.0%` on Semantic &amp; Causal Shift (`P2/P6`)**; `P3 (En→Zh/Fr)` and `P4 (Panda→UR5e)` remain `0.0%` open community frontiers for neural models.
+- **Code-as-Policy vs. JEPA Probing** *(credit: [Jiayi Weng / `@trinkle23897`](https://trinkle23897.github.io/beating-neural-nets/))*: Our zero-demo non-neural [`Heuristic Code-Policy`](../docs/robo/heuristic_code_policy/README.md) reaches **`91.7%` ID-SR, `95.8%` Zero-Shot GenSR, and `100.0%` Sem/Causal** (`52.1 / 55.0` control ceiling @ `0.015 ms` CPU) while scoring **`N/A`** on world-model dynamics and Platonic geometry — underscoring that **we support using code to replace separately trained VLA/WAM policies at the robotics endpoint, while robotics serves strictly as a probing testbed (not the end-form) for JEPA**.
 
 ---
 
@@ -75,6 +77,7 @@
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **`Specialist`** | **WAE (`Flow-Steer` · No Reg)** *(0-Reg, 0-EMA)* | `Scratch WAE-JEPA + 8KB Mem` | 97.2% | **65.0%** | **`79.5%`** | **`67.1%`** | `9.49 ms` *(6000 Ada)* | [PR #4](https://github.com/WayneJin0918/LatentLab/pull/4) · [Guide](../docs/robo/wae/README.md) · [arXiv:2612.29977](https://arxiv.org/abs/2612.29977) |
 | **`Specialist`** | **WAE (`1-Shot` · No Reg)** *(0-Reg, 0-EMA)* | `Scratch WAE-JEPA + 8KB Mem` | **97.8%** | 64.4% | **`79.4%`** | **`67.1%`** | `5.26 ms` *(6000 Ada)* | [PR #4](https://github.com/WayneJin0918/LatentLab/pull/4) · [Guide](../docs/robo/wae/README.md) |
+| *`Code-Policy Ref`* | *[**Heuristic Code-Policy (`0-Demo · 0-Weights`)**](../docs/robo/heuristic_code_policy/README.md)* | *`Non-Neural CV + Servoing`* | *`86.7%`* | ***`72.8%`*** | ***`79.0%`*** | ***`77.9%`*** | ***`0.15 ms`*** *(CPU)* | [Guide](../docs/robo/heuristic_code_policy/README.md) · [Credit: `@trinkle23897`](https://trinkle23897.github.io/beating-neural-nets/) |
 | **`Specialist`** | **JAM-Small (`DINOv3-S + SigLIP`)** *(RGB+Lang, 64-clip)* | `Pretrained WAM (JEPA+VISReg)` | 74.4% | 63.9% | **`68.6%`** | `59.2%` | `21.8 ms` | [Mengmouxu/JAM](https://github.com/Mengmouxu/JAM) · [PR #2](https://github.com/WayneJin0918/LatentLab/pull/2) · [Guide](../docs/robo/jam/README.md) |
 | **`Specialist`** | **GramReg-WAM (`1-Step PRAG-Reflow`)** | `Scratch GramReg WAM` | 56.1% | 50.0% | **`52.7%`** | 44.2% | `7.00 ms` *(3090)* | [TPFLegionaire/jepa-gramre](https://github.com/TPFLegionaire/jepa-gramre) · [PR #3](https://github.com/WayneJin0918/LatentLab/pull/3) |
 | **`Specialist`** | **GramReg-WAM (`+PRAG-Steer MPC`)** | `Scratch GramReg WAM + MPC` | 57.2% | 48.3% | **`52.3%`** | 46.2% | `13.2 ms` *(3090)* | [TPFLegionaire/jepa-gramre](https://github.com/TPFLegionaire/jepa-gramre) · [PR #3](https://github.com/WayneJin0918/LatentLab/pull/3) |
@@ -96,6 +99,7 @@
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `Specialist` | **WAE (`Flow-Steer` · PR #4)** | **100.0** | **88.9** | **100.0** *(42% uns.)* | **100.0** | 97.2 | 41.7 | **80.6** | 94.4 | 63.9 | 44.4 |
 | `Specialist` | **WAE (`1-Shot` · PR #4)** | **100.0** | **88.9** | **100.0** | **100.0** | **100.0** | 41.7 | 77.8 | 94.4 | 66.7 | 41.7 |
+| *`Code-Policy`* | *[**Heuristic Code-Policy (`0-Demo`)**](../docs/robo/heuristic_code_policy/README.md)* | ***100.0*** | *33.3* | ***100.0*** *(100% uns.)* | ***100.0*** | ***100.0*** | *50.0* | ***91.7*** | ***100.0*** | ***75.0*** | *47.2* |
 | `Specialist` | **JAM-Small (`DINOv3-S + SigLIP` · PR #2)** | 52.8 | 86.1 | **100.0** *(83% uns.)* | 69.4 | 63.9 | 63.9 | 41.7 | **97.2** | 61.1 | **55.6** |
 | `Specialist` | **GramReg-WAM (`PRAG-Reflow` · PR #3)** | 69.4 | 72.2 | **100.0** | 19.4 | 19.4 | 27.8 | 50.0 | 66.7 | **75.0** | 30.6 |
 | `Specialist` | **GramReg-WAM (`+PRAG-Steer` · PR #3)** | 69.4 | 72.2 | **100.0** | 25.0 | 19.4 | 25.0 | 47.2 | 63.9 | 72.2 | 33.3 |

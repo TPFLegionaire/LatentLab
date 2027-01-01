@@ -1,0 +1,21 @@
+# LatentBench-Robo Track 2 Primary — Zero-Demo Heuristic Code-Policy (3 seeds: [42, 123, 2026])
+# git_sha=29e9e5e | python=3.10.20 | policy_bytes=26462
+[Track2 | P1 platonic_color_spectrum    | seed=  42] ID-SR= 50.0% GenSR= 75.0%
+[Track2 | P1 platonic_color_spectrum    | seed= 123] ID-SR= 50.0% GenSR= 75.0%
+[Track2 | P1 platonic_color_spectrum    | seed=2026] ID-SR= 50.0% GenSR= 75.0%
+[Track2 | P2 platonic_object_transfer   | seed=  42] ID-SR=100.0% GenSR=100.0%
+[Track2 | P2 platonic_object_transfer   | seed= 123] ID-SR=100.0% GenSR=100.0%
+[Track2 | P2 platonic_object_transfer   | seed=2026] ID-SR=100.0% GenSR=100.0%
+[Track2 | P3 platonic_cross_lingual_peg | seed=  42] ID-SR=100.0% GenSR=100.0%
+[Track2 | P3 platonic_cross_lingual_peg | seed= 123] ID-SR=100.0% GenSR=100.0%
+[Track2 | P3 platonic_cross_lingual_peg | seed=2026] ID-SR=100.0% GenSR=100.0%
+[Track2 | P4 platonic_cross_embodiment  | seed=  42] ID-SR=100.0% GenSR=100.0%
+[Track2 | P4 platonic_cross_embodiment  | seed= 123] ID-SR=100.0% GenSR=100.0%
+[Track2 | P4 platonic_cross_embodiment  | seed=2026] ID-SR=100.0% GenSR=100.0%
+[Track2 | P5 platonic_cross_viewpoint   | seed=  42] ID-SR=100.0% GenSR=100.0%
+[Track2 | P5 platonic_cross_viewpoint   | seed= 123] ID-SR=100.0% GenSR=100.0%
+[Track2 | P5 platonic_cross_viewpoint   | seed=2026] ID-SR=100.0% GenSR=100.0%
+[Track2 | P6 platonic_causal_door       | seed=  42] ID-SR=100.0% GenSR=100.0%
+[Track2 | P6 platonic_causal_door       | seed= 123] ID-SR=100.0% GenSR=100.0%
+[Track2 | P6 platonic_causal_door       | seed=2026] ID-SR=100.0% GenSR=100.0%
+TRACK2 OVERALL: Primary(Control-Only)=52.08 ± 0.00 / 55.00 max | ID-SR=91.67% | GenSR=95.83% | VisShift=87.50% | Sem/Causal=100.00% | ActionDyn=N/A | PlatVis=N/A | SemProbe=N/A | Latency=0.0151ms | Elapsed=35.75s
