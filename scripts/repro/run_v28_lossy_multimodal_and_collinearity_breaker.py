@@ -185,7 +185,7 @@ def main() -> int:
             "lock1_budget_and_seeds": {"train_transitions": 512, "eval_transitions": 256, "updates": 160, "seeds": args.seeds},
             "lock2_provenance": "From-Scratch JEPA (equal D=8 latent budget, identical 2-layer SiLU encoders)",
             "lock3_speed_safety_collapse": "ms_per_step, Hz, NaN dead-sensor crash count, and CollapseGuard report included per seed",
-            "lock4_upstream_ref": "https://github.com/TPFLegionaire/jepa-lossy-multimodal/releases/tag/v0.5.0",
+            "lock4_upstream_ref": "https://doi.org/10.5281/zenodo.25870856",
         },
         "aggregated_5seed": agg,
         "per_seed": per_seed,

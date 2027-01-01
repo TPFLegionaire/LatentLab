@@ -9,7 +9,7 @@ Addresses three failure modes in multimodal action-conditioned JEPA world models
   3. Latent bottleneck compression introduces baseline resting-force bias on healthy high-rate sensors,
      resolved by LOOCV Kalman precision-gated residual anchoring with exact 0.0 dead-bus NaN leakage.
 
-Reference: Boissiere (2027), `TPFLegionaire/jepa-lossy-multimodal` (v0.5.1).
+Reference: Boissiere (2027), doi:10.5281/zenodo.25870856 (`TPFLegionaire/jepa-lossy-multimodal` v0.5.1).
 """
 
 from __future__ import annotations
