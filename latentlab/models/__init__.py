@@ -77,6 +77,7 @@ from latentlab.models.jepa_ecosystem import (
     vicreg_spatial_loss,
 )
 from latentlab.models.lossy_multimodal_jepa import (
+    LossyMultimodalJEPALoss,
     PrecisionGatedResidualForecaster,
     fit_deconfounded_translational_increment,
     lossy_multimodal_jepa_loss,
@@ -156,6 +157,7 @@ __all__ = [
     "LatentLabWorldModel",
     "LeWAMWorldActionModelV2",
     "LeWMWithSFTV2",
+    "LossyMultimodalJEPALoss",
     "MinimalOpenJEPA",
     "ObjectSlotJEPA",
     "ObjectSlotJEPAConfig",

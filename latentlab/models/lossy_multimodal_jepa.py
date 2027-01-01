@@ -1,15 +1,18 @@
 """Minimal Intersection-Complement Multimodal JEPA & Closed-Loop Collinearity Deconfounding.
 
 Addresses three failure modes in multimodal action-conditioned JEPA world models:
-  1. Symmetric cross-modal alignment erases unshared sensor-private factors (Balestriero & LeCun, 2026),
-     while linear Cov=0 splits leak curved shared transformations (`cos(q)`, `q^2 - 1`) into private axes.
+  1. Symmetric cross-modal alignment objectives erase modality-unique physical factors observed by only one sensor
+     (Liang et al., NeurIPS 2023; Dufumier et al., ICLR 2025), while partial/lossy sensors violate the noiseless
+     observability conditions of separately trained unimodal JEPAs (Balestriero & LeCun, 2026, arXiv:2610.39302)
+     and linear orthogonality in Domain Separation Networks (Bousmalis et al., NeurIPS 2016) lacks sensor-dropout
+     gating and curved shared-to-private kinematic residualization.
   2. Closed-loop demonstration policies (`u_t = -K_p p_t`) invert naive level world-model action Jacobians
      (`z_{t+1} = A z_t + B u_t` yields `B < 0` under encoder noise + L2 shrinkage), while constant gripper
      channels (`u_6 = 1.0`) induce nonzero drift at zero translational command.
   3. Latent bottleneck compression introduces baseline resting-force bias on healthy high-rate sensors,
      resolved by LOOCV Kalman precision-gated residual anchoring with exact 0.0 dead-bus NaN leakage.
 
-Reference: Boissiere (2027), doi:10.5281/zenodo.25870856 (`TPFLegionaire/jepa-lossy-multimodal` v0.5.1).
+Reference: Boissiere (2027), doi:10.5281/zenodo.25870856 (`TPFLegionaire/jepa-lossy-multimodal` v0.6.0).
 """
 
 from __future__ import annotations
@@ -33,14 +36,265 @@ def _weighted_vcreg(
     cov_coeff: float = 1.0,
     eps: float = 1e-4,
 ) -> torch.Tensor:
-    n_eff = gate.sum().clamp_min(2.0)
-    mean = (gate * z).sum(dim=0, keepdim=True) / n_eff
+    n_eff = gate.sum()
+    valid = (n_eff >= 2.0).to(torch.float32)
+    ns = n_eff.clamp_min(2.0)
+    mean = (gate * z).sum(dim=0, keepdim=True) / ns
     zc = gate.sqrt() * (z - mean)
-    var = zc.square().sum(dim=0) / (n_eff - 1.0).clamp_min(1.0)
+    denom = (ns - 1.0).clamp_min(1.0)
+    var = zc.square().sum(dim=0) / denom
     std_loss = F.relu(1.0 - (var + eps).sqrt()).mean() * 0.5
-    cov = (zc.T @ zc) / (n_eff - 1.0).clamp_min(1.0)
+    cov = (zc.T @ zc) / denom
     cov_loss = _off_diag(cov).square().sum() / z.size(1)
-    return std_coeff * std_loss + cov_coeff * cov_loss
+    return valid * (std_coeff * std_loss + cov_coeff * cov_loss)
+
+
+class LossyMultimodalJEPALoss(nn.Module):
+    """Dataset-wide EMA intersection-complement multimodal JEPA loss (`v0.6.0`).
+
+    Maintains running Gramian sufficient statistics rather than per-batch ridge solves so:
+      - `>95%` of independent private variance survives even at `shared_dim >= 64, batch_size = 128`,
+      - private latents evaluate pointwise (`batch_size = 1` supported, zero batch-neighbor coupling),
+      - unlabeled default (`calib_mask = None`) recovers private factors without privileged contact labels
+        while strictly forbidding `calib_mask` at `eval()`,
+      - optional `huber_clip` attenuates alive-frame outliers symmetrically in either modality, and
+      - only explicitly gated-off rows (`gate == 0`) mask `NaN`, so diverging `gate == 1` encoders fail loud.
+    """
+
+    def __init__(
+        self,
+        shared_dim: int,
+        priv_dim_a: int | None = None,
+        priv_dim_b: int | None = None,
+        *,
+        ema_decay: float = 0.08,
+        ridge_lambda: float = 0.10,
+        align_coeff: float = 10.0,
+        orth_coeff: float = 4.0,
+        std_coeff: float = 25.0,
+        cov_coeff: float = 1.0,
+        huber_clip: float | None = None,
+        epsilon: float = 1e-4,
+    ) -> None:
+        super().__init__()
+        if shared_dim < 1:
+            raise ValueError("shared_dim must be at least 1.")
+        if not math.isfinite(ema_decay) or not (0.0 < ema_decay <= 1.0):
+            raise ValueError("ema_decay must be finite and in (0, 1].")
+        if not math.isfinite(ridge_lambda) or ridge_lambda <= 0.0:
+            raise ValueError("ridge_lambda must be finite and positive.")
+        if not math.isfinite(epsilon) or epsilon <= 0.0:
+            raise ValueError("epsilon must be finite and positive.")
+        if any(not math.isfinite(c) or c < 0.0 for c in (align_coeff, orth_coeff, std_coeff, cov_coeff)):
+            raise ValueError("loss coefficients must be finite and nonnegative.")
+        if huber_clip is not None and (not math.isfinite(huber_clip) or huber_clip <= 0.0):
+            raise ValueError("huber_clip must be finite and positive when set.")
+
+        self.shared_dim = int(shared_dim)
+        m = min(self.shared_dim, 6)
+        ii, jj = torch.triu_indices(m, m, offset=1)
+        self.register_buffer("_pair_i", ii, persistent=False)
+        self.register_buffer("_pair_j", jj, persistent=False)
+        self.lin_basis_dim = 1 + self.shared_dim
+        self.full_basis_dim = 1 + 3 * self.shared_dim + ii.numel()
+
+        lin_mask = torch.zeros((self.full_basis_dim, 1), dtype=torch.float32)
+        lin_mask[: self.lin_basis_dim] = 1.0
+        full_mask = torch.ones((self.full_basis_dim, 1), dtype=torch.float32)
+        self.register_buffer("_lin_col_mask", lin_mask, persistent=False)
+        self.register_buffer("_full_col_mask", full_mask, persistent=False)
+
+        self.ema_decay = float(ema_decay)
+        self.ridge_lambda = float(ridge_lambda)
+        self.align_coeff = float(align_coeff)
+        self.orth_coeff = float(orth_coeff)
+        self.std_coeff = float(std_coeff)
+        self.cov_coeff = float(cov_coeff)
+        self.huber_clip = None if huber_clip is None else float(huber_clip)
+        self.epsilon = float(epsilon)
+
+        self.register_buffer("_sh_center", torch.zeros((1, self.shared_dim), dtype=torch.float32))
+        self.register_buffer("_sh_radius", torch.ones((), dtype=torch.float32))
+        self.register_buffer("_nl_active_a", torch.zeros((), dtype=torch.float32))
+        self.register_buffer("_nl_active_b", torch.zeros((), dtype=torch.float32))
+
+        pa0 = 0 if priv_dim_a is None else int(priv_dim_a)
+        pb0 = pa0 if priv_dim_b is None else int(priv_dim_b)
+        k = self.full_basis_dim
+        self.register_buffer("_gram_a", torch.eye(k, dtype=torch.float32))
+        self.register_buffer("_gram_b", torch.eye(k, dtype=torch.float32))
+        self.register_buffer("_rhs_a", torch.zeros((k, pa0), dtype=torch.float32))
+        self.register_buffer("_rhs_b", torch.zeros((k, pb0), dtype=torch.float32))
+        self.register_buffer("_w_nuis_a", torch.zeros((k, pa0), dtype=torch.float32))
+        self.register_buffer("_w_nuis_b", torch.zeros((k, pb0), dtype=torch.float32))
+
+    def _ensure_buffers(self, pa: int, pb: int, dev: torch.device) -> None:
+        k = self.full_basis_dim
+        if self._w_nuis_a.size(1) != pa or self._w_nuis_a.device != dev:
+            self._gram_a = torch.eye(k, device=dev, dtype=torch.float32)
+            self._rhs_a = torch.zeros((k, pa), device=dev, dtype=torch.float32)
+            self._w_nuis_a = torch.zeros((k, pa), device=dev, dtype=torch.float32)
+        if self._w_nuis_b.size(1) != pb or self._w_nuis_b.device != dev:
+            self._gram_b = torch.eye(k, device=dev, dtype=torch.float32)
+            self._rhs_b = torch.zeros((k, pb), device=dev, dtype=torch.float32)
+            self._w_nuis_b = torch.zeros((k, pb), device=dev, dtype=torch.float32)
+        if self._sh_center.device != dev:
+            self._sh_center = self._sh_center.to(dev)
+            self._sh_radius = self._sh_radius.to(dev)
+            self._nl_active_a = self._nl_active_a.to(dev)
+            self._nl_active_b = self._nl_active_b.to(dev)
+            self._lin_col_mask = self._lin_col_mask.to(dev)
+            self._full_col_mask = self._full_col_mask.to(dev)
+            self._pair_i = self._pair_i.to(dev)
+            self._pair_j = self._pair_j.to(dev)
+
+    def _basis(self, z_shared: torch.Tensor) -> torch.Tensor:
+        zb = 2.5 * torch.tanh(z_shared / 2.5)
+        hp = 0.5 * math.pi
+        ones = torch.ones((zb.size(0), 1), device=zb.device, dtype=zb.dtype)
+        pairs = zb[:, self._pair_i] * zb[:, self._pair_j]
+        return torch.cat((ones, zb, torch.cos(hp * zb), torch.sin(hp * zb), pairs), dim=-1)
+
+    def fuse_step(self, sh_a: torch.Tensor, sh_b: torch.Tensor, gate_a: torch.Tensor, gate_b: torch.Tensor) -> torch.Tensor:
+        ga = gate_a.reshape(-1, 1).float().clamp(0.0, 1.0)
+        gb = gate_b.reshape(-1, 1).float().clamp(0.0, 1.0)
+        sa, sb = sh_a.float(), sh_b.float()
+        if self.huber_clip is not None:
+            both = (ga > 0.0) & (gb > 0.0)
+            inv_s = 1.0 / math.sqrt(self.shared_dim)
+            ra = torch.linalg.vector_norm(sa - self._sh_center, dim=-1, keepdim=True) * inv_s
+            rb = torch.linalg.vector_norm(sb - self._sh_center, dim=-1, keepdim=True) * inv_s
+            th = self.huber_clip * self._sh_radius.clamp_min(1e-2)
+            wa = torch.where(ra > th, th / ra.clamp_min(1e-6), torch.ones_like(ra))
+            wb = torch.where(rb > th, th / rb.clamp_min(1e-6), torch.ones_like(rb))
+            ga_eff = torch.where(both, ga * wa, ga)
+            gb_eff = torch.where(both, gb * wb, gb)
+            if self.training:
+                with torch.no_grad():
+                    g_any = (ga_eff + gb_eff).clamp_min(1e-6)
+                    inlier = (ga_eff * sa.detach() + gb_eff * sb.detach()) / g_any
+                    alive = ((ga > 0.0) | (gb > 0.0)).to(torch.float32)
+                    cnt = alive.sum()
+                    upd = ((cnt > 0.0) & torch.isfinite(inlier).all()).to(torch.float32)
+                    denom = cnt.clamp_min(1.0)
+                    b_ctr = torch.nan_to_num((inlier.clamp(-10.0, 10.0) * alive).sum(0, keepdim=True) / denom)
+                    r_mid = torch.nan_to_num(((0.5 * (ra.detach() + rb.detach())).clamp(0.1, 10.0) * alive).sum() / denom)
+                    self._sh_center.copy_(torch.where(upd > 0.5, 0.95 * self._sh_center + 0.05 * b_ctr, self._sh_center))
+                    self._sh_radius.copy_(torch.where(upd > 0.5, 0.95 * self._sh_radius + 0.05 * r_mid, self._sh_radius))
+            ga, gb = ga_eff, gb_eff
+        g_sum = ga + gb
+        return torch.where(g_sum > 0.0, (ga * sa + gb * sb) / g_sum.clamp_min(1e-6), torch.zeros_like(sa))
+
+    def _residualize_and_orth(
+        self,
+        phi_full: torch.Tensor,
+        raw_priv: torch.Tensor,
+        gate: torch.Tensor,
+        calib_mask: torch.Tensor | None,
+        nl_flag: torch.Tensor,
+        gram_buf: torch.Tensor,
+        rhs_buf: torch.Tensor,
+        w_buf: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        has_cm = calib_mask is not None
+        if self.training and has_cm:
+            with torch.no_grad():
+                nl_flag.fill_(1.0)
+
+        col_mask = torch.where(nl_flag > 0.5, self._full_col_mask, self._lin_col_mask)
+        phi = phi_full * col_mask.T
+        z_priv = gate * (raw_priv - phi @ (w_buf * col_mask))
+
+        if calib_mask is None:
+            w_fit = gate
+        else:
+            w_cal = gate * calib_mask
+            use_c = (w_cal.sum() >= 2.0).to(torch.float32)
+            w_fit = use_c * w_cal + (1.0 - use_c) * gate
+
+        nf = w_fit.sum()
+        nf_safe = nf.clamp_min(1.0)
+        valid_orth = (nf >= 2.0).to(torch.float32)
+        phi_no_ic = phi[:, 1:]
+        fc = w_fit * (phi_no_ic - (w_fit * phi_no_ic).sum(0, keepdim=True) / nf_safe)
+        fn = fc / ((fc.square().sum(0, keepdim=True) / nf_safe) + self.epsilon).sqrt()
+        zc = w_fit * (z_priv - (w_fit * z_priv).sum(0, keepdim=True) / nf_safe)
+        orth_denom = (col_mask[1:].sum() * z_priv.size(1)).clamp_min(1.0)
+        orth_loss = valid_orth * (((fn.T @ zc) / nf_safe).square().sum() / orth_denom)
+
+        if self.training:
+            with torch.no_grad():
+                upd = ((nf >= 2.0) & torch.isfinite(raw_priv).all() & torch.isfinite(phi_full).all()).to(torch.float32)
+                sw = w_fit.sqrt()
+                pw = torch.nan_to_num(phi.detach() * sw)
+                yw = torch.nan_to_num(raw_priv.detach() * sw)
+                gram_b = (pw.T @ pw) / nf_safe
+                rhs_b = (pw.T @ yw) / nf_safe
+                gram_buf.copy_(upd * ((1.0 - self.ema_decay) * gram_buf + self.ema_decay * gram_b) + (1.0 - upd) * gram_buf)
+                rhs_buf.copy_(upd * ((1.0 - self.ema_decay) * rhs_buf + self.ema_decay * rhs_b) + (1.0 - upd) * rhs_buf)
+
+                sdev = torch.device("cpu") if phi_full.device.type == "mps" else phi_full.device
+                cm64 = col_mask.to(sdev, torch.float64)
+                active_outer = cm64 @ cm64.T
+                reg_diag = torch.full((self.full_basis_dim,), self.ridge_lambda, device=sdev, dtype=torch.float64)
+                reg_diag[0] = 1e-5
+                sys_mat = gram_buf.to(sdev, torch.float64) * active_outer + torch.diag(
+                    cm64.squeeze(-1) * reg_diag + (1.0 - cm64.squeeze(-1))
+                )
+                rhs_mat = rhs_buf.to(sdev, torch.float64) * cm64
+                w_new = torch.linalg.solve(sys_mat, rhs_mat).to(phi_full.device, torch.float32) * col_mask
+                w_buf.copy_(upd * w_new + (1.0 - upd) * w_buf)
+        return z_priv, orth_loss
+
+    def forward(
+        self,
+        z_a: torch.Tensor,
+        z_b: torch.Tensor,
+        gate_a: torch.Tensor | None = None,
+        gate_b: torch.Tensor | None = None,
+        calib_mask_a: torch.Tensor | None = None,
+        calib_mask_b: torch.Tensor | None = None,
+        return_latents: bool = False,
+    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        if not self.training and (calib_mask_a is not None or calib_mask_b is not None):
+            raise ValueError("calib_mask_a and calib_mask_b are training-only; eval() uses stored EMA buffers.")
+        if z_a.ndim != 2 or z_b.ndim != 2 or z_a.size(0) != z_b.size(0) or z_a.size(0) < 1:
+            raise ValueError("z_a and z_b must be non-empty paired 2D tensors with equal batch size.")
+        da, db, s = z_a.size(1), z_b.size(1), self.shared_dim
+        if da <= s or db <= s:
+            raise ValueError("shared_dim must be strictly less than both view widths.")
+
+        b, dev = z_a.size(0), z_a.device
+        self._ensure_buffers(da - s, db - s, dev)
+        ones = torch.ones((b, 1), device=dev, dtype=torch.float32)
+        ga = ones if gate_a is None else gate_a.reshape(b, 1).to(dev, torch.float32).clamp(0.0, 1.0)
+        gb = ones if gate_b is None else gate_b.reshape(b, 1).to(dev, torch.float32).clamp(0.0, 1.0)
+        cma = None if calib_mask_a is None else calib_mask_a.reshape(b, 1).to(dev, torch.float32).clamp(0.0, 1.0)
+        cmb = None if calib_mask_b is None else calib_mask_b.reshape(b, 1).to(dev, torch.float32).clamp(0.0, 1.0)
+
+        za = torch.where(ga > 0.0, z_a.float(), torch.zeros((b, da), device=dev, dtype=torch.float32))
+        zb = torch.where(gb > 0.0, z_b.to(dev, torch.float32), torch.zeros((b, db), device=dev, dtype=torch.float32))
+        sh_a, raw_pa, sh_b, raw_pb = za[:, :s], za[:, s:], zb[:, :s], zb[:, s:]
+        z_sh = self.fuse_step(sh_a, sh_b, ga, gb)
+
+        w_pair = ga * gb
+        align_loss = (w_pair * (sh_a - sh_b).square()).sum() / (w_pair.sum() * s).clamp_min(1.0)
+        phi_full = self._basis(z_sh.detach())
+        z_pa, orth_a = self._residualize_and_orth(
+            phi_full, raw_pa, ga, cma, self._nl_active_a, self._gram_a, self._rhs_a, self._w_nuis_a
+        )
+        z_pb, orth_b = self._residualize_and_orth(
+            phi_full, raw_pb, gb, cmb, self._nl_active_b, self._gram_b, self._rhs_b, self._w_nuis_b
+        )
+        reg_loss = (
+            _weighted_vcreg(z_sh, torch.maximum(ga, gb), self.std_coeff, self.cov_coeff, self.epsilon)
+            + _weighted_vcreg(z_pa, ga, self.std_coeff, self.cov_coeff, self.epsilon)
+            + _weighted_vcreg(z_pb, gb, self.std_coeff, self.cov_coeff, self.epsilon)
+        )
+        loss = self.align_coeff * align_loss + reg_loss + self.orth_coeff * (orth_a + orth_b)
+        if return_latents:
+            return loss, z_sh, z_pa, z_pb
+        return loss
 
 
 def lossy_multimodal_jepa_loss(
@@ -52,68 +306,29 @@ def lossy_multimodal_jepa_loss(
     gate_b: torch.Tensor | None = None,
     calib_mask_a: torch.Tensor | None = None,
     calib_mask_b: torch.Tensor | None = None,
-    ridge_lambda: float = 0.05,
+    ridge_lambda: float = 0.10,
     align_coeff: float = 10.0,
     orth_coeff: float = 4.0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Compute intersection-complement multimodal JEPA loss and return `(loss, z_shared, z_priv_a, z_priv_b)`."""
-    if z_a.ndim != 2 or z_b.ndim != 2 or z_a.size(0) != z_b.size(0) or z_a.size(0) < 2:
-        raise ValueError("z_a and z_b must be paired 2D tensors with batch size >= 2.")
-    if shared_dim < 1 or z_a.size(1) <= shared_dim or z_b.size(1) <= shared_dim:
-        raise ValueError("shared_dim must be >= 1 and strictly less than both view widths.")
-
-    b = z_a.size(0)
-    ga0 = torch.ones((b, 1), device=z_a.device) if gate_a is None else gate_a.reshape(b, 1).float().clamp(0.0, 1.0)
-    gb0 = torch.ones((b, 1), device=z_b.device) if gate_b is None else gate_b.reshape(b, 1).float().clamp(0.0, 1.0)
-    va = (ga0 > 0.0) & torch.isfinite(z_a).all(dim=-1, keepdim=True)
-    vb = (gb0 > 0.0) & torch.isfinite(z_b).all(dim=-1, keepdim=True)
-    ga = torch.where(va, ga0, torch.zeros_like(ga0))
-    gb = torch.where(vb, gb0, torch.zeros_like(gb0))
-    za = torch.where(va, z_a.float(), torch.zeros((b, z_a.size(1)), device=z_a.device))
-    zb = torch.where(vb, z_b.float(), torch.zeros((b, z_b.size(1)), device=z_b.device))
-
-    sh_a, raw_pa = za[:, :shared_dim], za[:, shared_dim:]
-    sh_b, raw_pb = zb[:, :shared_dim], zb[:, shared_dim:]
-    g_sum = ga + gb
-    z_sh = torch.where(g_sum > 0.0, (ga * sh_a + gb * sh_b) / g_sum.clamp_min(1e-6), torch.zeros_like(sh_a))
-
-    w_pair = ga * gb
-    align_loss = (w_pair * (sh_a - sh_b).square()).sum() / (w_pair.sum() * shared_dim).clamp_min(1.0)
-
-    zb_det = 3.0 * torch.tanh(z_sh.detach() / 3.0)
-    hp = 0.5 * math.pi
-    m = min(zb_det.size(1), 8)
-    ii, jj = torch.triu_indices(m, m, offset=1, device=zb_det.device)
-    pairs = zb_det[:, ii] * zb_det[:, jj]
-    phi = torch.cat(
-        (torch.ones_like(ga), zb_det, zb_det.square() - 1.0, pairs, torch.cos(hp * zb_det), torch.sin(hp * zb_det)),
-        dim=-1,
+    """One-step functional wrapper over `LossyMultimodalJEPALoss` (for stateful training/eval use the `nn.Module`)."""
+    mod = LossyMultimodalJEPALoss(
+        shared_dim=shared_dim,
+        ema_decay=1.0,
+        ridge_lambda=ridge_lambda,
+        align_coeff=align_coeff,
+        orth_coeff=orth_coeff,
+    ).to(z_a.device)
+    out = mod(
+        z_a,
+        z_b,
+        gate_a=gate_a,
+        gate_b=gate_b,
+        calib_mask_a=calib_mask_a,
+        calib_mask_b=calib_mask_b,
+        return_latents=True,
     )
-
-    def _project_out(raw_p: torch.Tensor, gate: torch.Tensor, cm_opt: torch.Tensor | None) -> tuple[torch.Tensor, torch.Tensor]:
-        cm = torch.ones_like(gate) if cm_opt is None else cm_opt.reshape(b, 1).float().clamp(0.0, 1.0)
-        wc = gate * cm
-        use_c = (wc.sum() >= 2.0).to(torch.float32)
-        wf = use_c * wc + (1.0 - use_c) * gate
-        sw = wf.sqrt().double()
-        xw, yw = phi.double() * sw, raw_p.double() * sw
-        ne = wf.sum().double().clamp_min(1.0)
-        reg = torch.eye(xw.size(1), device=xw.device, dtype=torch.float64) * (ridge_lambda * ne)
-        reg[0, 0] = 1e-8
-        w_star = torch.linalg.solve(xw.T @ xw + reg, xw.T @ yw).float()
-        zp = gate * (raw_p - phi @ w_star)
-        nf = wf.sum().clamp_min(1.0)
-        fc = wf * (phi[:, 1:] - (wf * phi[:, 1:]).sum(0, keepdim=True) / nf)
-        fn = fc / ((fc.square().sum(0, keepdim=True) / nf) + 1e-4).sqrt()
-        zc = wf * (zp - (wf * zp).sum(0, keepdim=True) / nf)
-        orth = ((fn.T @ zc) / nf).square().sum() / zp.size(1)
-        return zp, orth
-
-    z_pa, orth_a = _project_out(raw_pa, ga, calib_mask_a)
-    z_pb, orth_b = _project_out(raw_pb, gb, calib_mask_b)
-    reg_loss = _weighted_vcreg(z_sh, torch.maximum(ga, gb)) + _weighted_vcreg(z_pa, ga) + _weighted_vcreg(z_pb, gb)
-    loss = align_coeff * align_loss + reg_loss + orth_coeff * (orth_a + orth_b)
-    return loss, z_sh, z_pa, z_pb
+    assert isinstance(out, tuple)
+    return out
 
 
 @torch.no_grad()
