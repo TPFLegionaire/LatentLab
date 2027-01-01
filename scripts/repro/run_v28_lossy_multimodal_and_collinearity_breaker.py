@@ -21,12 +21,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import torch
 import torch.nn.functional as F
+from torch import nn
+
 from latentlab.models import (
     CollapseGuard,
     fit_deconfounded_translational_increment,
     lossy_multimodal_jepa_loss,
 )
-from torch import nn
 
 
 def _probe_r2(x_tr: torch.Tensor, y_tr: torch.Tensor, x_te: torch.Tensor, y_te: torch.Tensor) -> float:

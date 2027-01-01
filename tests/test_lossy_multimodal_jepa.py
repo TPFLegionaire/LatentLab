@@ -6,13 +6,14 @@ import math
 
 import torch
 import torch.nn.functional as F
+from torch import nn
+
 from latentlab.models import (
     CollapseGuard,
     PrecisionGatedResidualForecaster,
     fit_deconfounded_translational_increment,
     lossy_multimodal_jepa_loss,
 )
-from torch import nn
 
 
 def _probe_r2(x_tr: torch.Tensor, y_tr: torch.Tensor, x_te: torch.Tensor, y_te: torch.Tensor) -> float:
