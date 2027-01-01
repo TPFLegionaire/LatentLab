@@ -82,7 +82,13 @@ def lossy_multimodal_jepa_loss(
 
     zb_det = 3.0 * torch.tanh(z_sh.detach() / 3.0)
     hp = 0.5 * math.pi
-    phi = torch.cat((torch.ones_like(ga), zb_det, zb_det.square() - 1.0, torch.cos(hp * zb_det), torch.sin(hp * zb_det)), dim=-1)
+    m = min(zb_det.size(1), 8)
+    ii, jj = torch.triu_indices(m, m, offset=1, device=zb_det.device)
+    pairs = zb_det[:, ii] * zb_det[:, jj]
+    phi = torch.cat(
+        (torch.ones_like(ga), zb_det, zb_det.square() - 1.0, pairs, torch.cos(hp * zb_det), torch.sin(hp * zb_det)),
+        dim=-1,
+    )
 
     def _project_out(raw_p: torch.Tensor, gate: torch.Tensor, cm_opt: torch.Tensor | None) -> tuple[torch.Tensor, torch.Tensor]:
         cm = torch.ones_like(gate) if cm_opt is None else cm_opt.reshape(b, 1).float().clamp(0.0, 1.0)
